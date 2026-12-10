@@ -4,14 +4,14 @@ export interface CategoryColorOption {
 }
 
 export const CATEGORY_COLORS: CategoryColorOption[] = [
+  { name: 'Amarillo Post-it', hex: '#eab308' },
   { name: 'Cobalto', hex: '#3b82f6' },
   { name: 'Terracota', hex: '#d95d39' },
   { name: 'Salvia', hex: '#2f855a' },
-  { name: 'Mostaza', hex: '#d69e2e' },
-  { name: 'Ciruela', hex: '#7c3aed' },
-  { name: 'Arcilla', hex: '#db2777' },
-  { name: 'Turquesa', hex: '#0d9488' },
-  { name: 'Grafito', hex: '#334155' },
+  { name: 'Lavanda', hex: '#7c3aed' },
+  { name: 'Rosa Papel', hex: '#db2777' },
+  { name: 'Menta', hex: '#0d9488' },
+  { name: 'Grafito', hex: '#475569' },
 ]
 
-export const DEFAULT_CATEGORY_COLOR = '#3b82f6'
+export const DEFAULT_CATEGORY_COLOR = '#eab308'
