@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react'
 import { BrandMark } from '../components/BrandMark'
@@ -17,6 +17,11 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmationSent, setConfirmationSent] = useState(false)
+
+  useEffect(() => {
+    setError(null)
+    setConfirmationSent(false)
+  }, [mode])
 
   if (user) {
     return <Navigate to="/board" replace />
