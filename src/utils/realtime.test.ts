@@ -23,6 +23,7 @@ const itemOlder: Item = {
   user_id: 'user-1',
   category_id: 'cat-1',
   content: 'CLABE 123',
+  image_path: null,
   is_pinned: false,
   created_at: '2026-12-10T10:00:00.000Z',
 }
@@ -32,6 +33,7 @@ const itemNewer: Item = {
   user_id: 'user-1',
   category_id: 'cat-1',
   content: 'https://supabase.com',
+  image_path: null,
   is_pinned: false,
   created_at: '2026-12-10T11:00:00.000Z',
 }

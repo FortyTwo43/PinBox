@@ -8,6 +8,7 @@ function makeItem(overrides: Partial<Item>): Item {
     user_id: 'user-1',
     category_id: 'cat-1',
     content: 'Nota',
+    image_path: null,
     is_pinned: false,
     created_at: '2026-12-10T10:00:00.000Z',
     ...overrides,

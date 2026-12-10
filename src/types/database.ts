@@ -42,6 +42,7 @@ export type Database = {
           content: string
           created_at: string
           id: string
+          image_path: string | null
           is_pinned: boolean
           user_id: string
         }
@@ -50,6 +51,7 @@ export type Database = {
           content: string
           created_at?: string
           id?: string
+          image_path?: string | null
           is_pinned?: boolean
           user_id?: string
         }
@@ -58,6 +60,7 @@ export type Database = {
           content?: string
           created_at?: string
           id?: string
+          image_path?: string | null
           is_pinned?: boolean
           user_id?: string
         }
