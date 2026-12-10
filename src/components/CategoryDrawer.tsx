@@ -9,7 +9,9 @@ import {
 import { ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
 import type { Category, Item } from '../types/database'
 import { extractImageFromClipboard, formatBytes, validateImageFile } from '../utils/images'
+import { getPaperPalette } from '../utils/paperTheme'
 import { ItemRow } from './ItemRow'
+import { Pushpin } from './Pushpin'
 
 interface CategoryDrawerProps {
   category: Category | null
@@ -84,6 +86,8 @@ export function CategoryDrawer({
 
   if (!category) return null
 
+  const palette = getPaperPalette(category.color)
+
   function attachFile(file: File) {
     const validationError = validateImageFile(file)
     if (validationError) {
@@ -139,7 +143,7 @@ export function CategoryDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-[#18181B]/20 backdrop-blur-[1px]"
+      className="fixed inset-0 z-40 flex justify-end bg-[#1C1917]/25 backdrop-blur-[1.5px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="drawer-category-title"
@@ -147,22 +151,36 @@ export function CategoryDrawer({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <aside className="animate-drawer-in flex h-full w-full max-w-lg flex-col border-l border-[#E4E4DE] bg-[#F7F7F5] shadow-2xl">
-        {/* Banda superior con el color de la categoría */}
-        <div className="h-2.5 w-full shrink-0" style={{ backgroundColor: category.color }} />
+      <aside className="animate-drawer-in flex h-full w-full max-w-lg flex-col border-l border-[#D4C7B0] bg-[#FFFDF8] shadow-2xl">
+        {/* Banda engomada superior de la hoja */}
+        <div
+          className="h-3 w-full shrink-0 border-b border-black/[0.06]"
+          style={{ backgroundColor: palette.adhesiveBg }}
+        />
 
-        {/* Cabecera del panel */}
-        <header className="flex items-start justify-between gap-4 border-b border-[#E4E4DE] bg-white px-5 py-4">
-          <div className="min-w-0">
-            <h2
-              id="drawer-category-title"
-              className="font-display truncate text-xl font-bold text-[#18181B]"
-            >
-              {category.name}
-            </h2>
-            <p className="mt-0.5 font-mono-data text-xs text-[#71717A]">
-              {items.length} {items.length === 1 ? 'elemento guardado' : 'elementos guardados'}
-            </p>
+        {/* Cabecera estilo hoja tintada */}
+        <header
+          className="paper-grain flex items-start justify-between gap-4 border-b border-black/10 px-5 py-4"
+          style={{ backgroundColor: palette.paperBg }}
+        >
+          <div className="flex min-w-0 items-start gap-3">
+            <Pushpin
+              color={palette.pinColor}
+              highlight={palette.pinHighlight}
+              size="sm"
+              className="mt-1.5"
+            />
+            <div className="min-w-0">
+              <h2
+                id="drawer-category-title"
+                className="font-note truncate text-2xl font-bold text-[#1C1917]"
+              >
+                {category.name}
+              </h2>
+              <p className="mt-0.5 font-mono-data text-xs text-[#44403C]">
+                {items.length} {items.length === 1 ? 'elemento guardado' : 'elementos guardados'}
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -172,7 +190,7 @@ export function CategoryDrawer({
                 onClick={() => setConfirmDelete(true)}
                 title="Eliminar categoría"
                 aria-label="Eliminar categoría"
-                className="cursor-pointer rounded-lg p-2 text-[#71717A] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+                className="cursor-pointer rounded-lg p-2 text-[#57534E] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -181,7 +199,7 @@ export function CategoryDrawer({
               type="button"
               onClick={onClose}
               aria-label="Cerrar panel de categoría"
-              className="cursor-pointer rounded-lg p-2 text-[#52525B] transition-colors hover:bg-[#F4F4F0] hover:text-[#18181B]"
+              className="cursor-pointer rounded-lg p-2 text-[#44403C] transition-colors hover:bg-black/[0.06] hover:text-[#1C1917]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -192,11 +210,11 @@ export function CategoryDrawer({
         {confirmDelete && (
           <div className="border-b border-[#FECACA] bg-[#FEF2F2] px-5 py-3 text-xs text-[#991B1B]">
             <p className="font-semibold">
-              ¿Eliminar la categoría &ldquo;{category.name}&rdquo;?
+              ¿Eliminar la nota &ldquo;{category.name}&rdquo; del pizarrón?
             </p>
             <p className="mt-0.5 text-[#B91C1C]">
               {items.length > 0
-                ? `Se borrarán también sus ${items.length} ${items.length === 1 ? 'nota' : 'notas'} de forma permanente.`
+                ? `Se borrarán también sus ${items.length} ${items.length === 1 ? 'elemento' : 'elementos'} de forma permanente.`
                 : 'Esta acción no se puede deshacer.'}
             </p>
             <div className="mt-2.5 flex items-center gap-2">
@@ -212,7 +230,7 @@ export function CategoryDrawer({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(false)}
-                className="cursor-pointer rounded-md bg-white px-3 py-1.5 font-medium text-[#3F3F46] ring-1 ring-[#E4E4DE] hover:bg-[#FAFAF8]"
+                className="cursor-pointer rounded-md bg-white px-3 py-1.5 font-medium text-[#44403C] ring-1 ring-[#D8CEBC] hover:bg-[#FAF5EB]"
               >
                 Cancelar
               </button>
@@ -224,7 +242,7 @@ export function CategoryDrawer({
         <form
           onSubmit={handleSubmit}
           onPaste={handlePaste}
-          className="border-b border-[#E4E4DE] bg-white px-5 py-3.5"
+          className="border-b border-[#E2D8C7] bg-[#FFFDF8] px-5 py-3.5"
         >
           <div className="flex items-center gap-2">
             <input
@@ -238,7 +256,7 @@ export function CategoryDrawer({
                   : `Agregar a ${category.name} o pegar imagen (Ctrl+V)...`
               }
               aria-label={`Agregar directamente a ${category.name}`}
-              className="min-w-0 flex-1 rounded-lg border border-[#D4D4CC] bg-[#FAFAF8] px-3.5 py-2 text-sm text-[#18181B] placeholder:text-[#71717A] transition-colors focus:border-[#3b82f6] focus:bg-white"
+              className="min-w-0 flex-1 rounded-lg border border-[#D4C7B0] bg-[#FAF6EE] px-3.5 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] transition-colors focus:border-[#1C1917] focus:bg-white"
             />
 
             <input
@@ -254,7 +272,7 @@ export function CategoryDrawer({
               onClick={() => fileInputRef.current?.click()}
               title="Adjuntar imagen (o pega con Ctrl+V)"
               aria-label="Adjuntar imagen"
-              className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#E4E4DE] bg-[#FAFAF8] p-2 text-[#52525B] transition-colors hover:border-[#C7C7BE] hover:bg-white hover:text-[#18181B]"
+              className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#D8CEBC] bg-[#FAF6EE] p-2 text-[#57534E] transition-colors hover:border-[#A89B84] hover:bg-white hover:text-[#1C1917]"
             >
               <ImagePlus className="h-4 w-4" />
             </button>
@@ -262,7 +280,7 @@ export function CategoryDrawer({
             <button
               type="submit"
               disabled={!canSubmit}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#18181B] px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#27272A] disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1C1917] px-3.5 py-2 text-sm font-semibold text-[#FFFDF7] transition-colors hover:bg-[#292524] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
               Agregar
@@ -270,18 +288,18 @@ export function CategoryDrawer({
           </div>
 
           {attachedImage && previewUrl && (
-            <div className="mt-2.5 flex items-center justify-between gap-3 rounded-lg border border-[#EAEAE4] bg-[#FAFAF8] px-2.5 py-2">
+            <div className="mt-2.5 flex items-center justify-between gap-3 rounded-lg border border-[#E2D8C7] bg-[#F8F3E9] px-2.5 py-2">
               <div className="flex min-w-0 items-center gap-2.5">
                 <img
                   src={previewUrl}
                   alt="Vista previa de imagen adjunta"
-                  className="h-10 w-10 shrink-0 rounded-md border border-[#E4E4DE] object-cover"
+                  className="h-10 w-10 shrink-0 rounded-md border border-[#D4C7B0] object-cover"
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[#18181B]">
+                  <p className="truncate text-xs font-semibold text-[#1C1917]">
                     {attachedImage.name || 'Imagen pegada'}
                   </p>
-                  <p className="font-mono-data text-[11px] text-[#71717A]">
+                  <p className="font-mono-data text-[11px] text-[#57534E]">
                     {formatBytes(attachedImage.size)}
                   </p>
                 </div>
@@ -290,7 +308,7 @@ export function CategoryDrawer({
                 type="button"
                 onClick={() => setAttachedImage(null)}
                 aria-label="Quitar imagen adjunta"
-                className="cursor-pointer rounded-md p-1.5 text-[#71717A] transition-colors hover:bg-[#EFEFEA] hover:text-[#18181B]"
+                className="cursor-pointer rounded-md p-1.5 text-[#57534E] transition-colors hover:bg-black/[0.06] hover:text-[#1C1917]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -298,23 +316,23 @@ export function CategoryDrawer({
           )}
 
           {imageError && (
-            <p role="alert" className="mt-2 text-xs font-medium text-[#b91c1c]">
+            <p role="alert" className="mt-2 text-xs font-medium text-[#B91C1C]">
               {imageError}
             </p>
           )}
         </form>
 
-        {/* Lista de elementos ordenados (fijados primero, luego recientes) */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        {/* Cuerpo de hoja rayada de bloc con la lista de elementos */}
+        <div className="paper-pad-lines flex-1 overflow-y-auto px-5 py-4">
           {items.length === 0 ? (
-            <div className="mt-8 rounded-xl border border-dashed border-[#D4D4CC] bg-white/80 px-6 py-10 text-center">
-              <p className="font-display text-base font-semibold text-[#18181B]">
-                Esta nota está vacía
+            <div className="mt-8 rounded-xl border border-dashed border-[#CBBFA8] bg-[#FFFDF8]/90 px-6 py-10 text-center">
+              <p className="font-note text-lg font-semibold text-[#1C1917]">
+                Esta hoja aún está en blanco
               </p>
-              <p className="mt-1.5 text-sm text-[#52525B]">
+              <p className="mt-1.5 text-sm text-[#57534E]">
                 Escribe un dato, pega un enlace o usa <span className="font-mono-data">Ctrl+V</span>{' '}
                 para guardar una imagen en{' '}
-                <span className="font-semibold text-[#18181B]">{category.name}</span>.
+                <span className="font-semibold text-[#1C1917]">{category.name}</span>.
               </p>
             </div>
           ) : (

@@ -49,7 +49,6 @@ export function BoardPage() {
 
     let loadedCategories = catRes.data ?? []
 
-    // Garantizar que el usuario siempre tenga la categoría base "General" en su primer ingreso
     if (loadedCategories.length === 0) {
       const { data: createdGeneral } = await supabase
         .from('categories')
@@ -75,7 +74,6 @@ export function BoardPage() {
     void loadBoard()
   }, [loadBoard])
 
-  // Atajo global Ctrl+V en cualquier parte del pizarrón para pegar imágenes al instante
   useEffect(() => {
     function handleWindowPaste(event: globalThis.ClipboardEvent) {
       if (showNewCategory) return
@@ -94,7 +92,6 @@ export function BoardPage() {
     return () => window.removeEventListener('paste', handleWindowPaste)
   }, [selectedCategoryId, showNewCategory])
 
-  // Suscripción en tiempo real a cambios en categories e items
   useEffect(() => {
     if (!user) return
 
@@ -313,9 +310,9 @@ export function BoardPage() {
   }
 
   return (
-    <div className="canvas-dot-grid flex min-h-screen flex-col">
-      {/* Header del Pizarrón */}
-      <header className="sticky top-0 z-30 border-b border-[#E4E4DE] bg-[#F7F7F5]/95 backdrop-blur-xs">
+    <div className="corkboard-surface flex min-h-screen flex-col">
+      {/* Marco superior cálido del pizarrón */}
+      <header className="sticky top-0 z-30 border-b border-[#CFC2AA] bg-[#EFE7D8]/95 backdrop-blur-xs">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <BrandMark size="sm" />
 
@@ -323,19 +320,19 @@ export function BoardPage() {
             {realtimeConnected && (
               <span
                 title="Sincronización en tiempo real activa"
-                className="hidden items-center gap-1.5 rounded-full border border-[#E4E4DE] bg-white px-2.5 py-1 font-mono-data text-[11px] font-medium text-[#2f855a] md:inline-flex"
+                className="hidden items-center gap-1.5 rounded-full border border-[#C6B89E] bg-[#FFFDF7] px-2.5 py-1 font-mono-data text-[11px] font-medium text-[#166534] md:inline-flex"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#2f855a]" aria-hidden="true" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
                 En vivo
               </span>
             )}
-            <span className="hidden font-mono-data text-xs text-[#52525B] sm:inline">
+            <span className="hidden font-mono-data text-xs text-[#44403C] sm:inline">
               {user?.email}
             </span>
             <button
               type="button"
               onClick={() => void signOut()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDDCD4] bg-white px-3 py-1.5 text-xs font-semibold text-[#3F3F46] transition-colors hover:border-[#A1A19A] hover:text-[#18181B]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBBFA8] bg-[#FFFDF7] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition-colors hover:border-[#8C7B62] hover:bg-white"
             >
               <LogOut className="h-3.5 w-3.5" />
               Salir
@@ -352,25 +349,29 @@ export function BoardPage() {
         onSave={handleQuickCapture}
       />
 
-      {/* Lienzo principal de categorías (Notas pegadas) */}
+      {/* Tablero de corcho con las notas clavadas */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-bold text-[#18181B]">Tu pizarrón</h1>
-            <p className="mt-1 text-sm text-[#52525B]">
-              Haz clic en cualquier nota pegada para verla, o presiona{' '}
-              <span className="font-mono-data text-xs text-[#18181B]">Ctrl+V</span> para pegar una
-              imagen al instante.
+            <h1 className="font-display text-2xl font-bold text-[#1C1917] sm:text-3xl">
+              Tu pizarrón
+            </h1>
+            <p className="mt-1 text-sm text-[#44403C]">
+              Haz clic en cualquier nota clavada para abrirla, o pulsa{' '}
+              <span className="rounded bg-[#FFFDF7]/80 px-1.5 py-0.5 font-mono-data text-xs font-medium text-[#1C1917] ring-1 ring-[#D4C7B0]">
+                Ctrl+V
+              </span>{' '}
+              para pegar una imagen al instante.
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => setShowNewCategory(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4D4CC] bg-white px-3.5 py-2 text-sm font-semibold text-[#18181B] shadow-2xs transition-colors hover:border-[#18181B]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#1C1917] px-4 py-2 text-sm font-semibold text-[#FFFDF7] shadow-xs transition-colors hover:bg-[#292524]"
           >
             <Plus className="h-4 w-4" />
-            Nueva categoría
+            Clavar nueva nota
           </button>
         </div>
 
@@ -385,16 +386,16 @@ export function BoardPage() {
         )}
 
         {loading ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[1, 2, 3].map((skeleton) => (
               <div
                 key={skeleton}
-                className="h-[178px] animate-pulse rounded-sm border border-[#E5E5DF] bg-white/80"
+                className="h-[214px] animate-pulse rounded-[3px] border border-[#D4C7B0] bg-[#FFFDF7]/70"
               />
             ))}
           </div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {categories.map((category) => (
               <StickyCategoryCard
                 key={category.id}
@@ -405,24 +406,26 @@ export function BoardPage() {
               />
             ))}
 
-            {/* Espacio punteado para pegar una nueva categoría */}
-            <button
-              type="button"
-              onClick={() => setShowNewCategory(true)}
-              className="group flex min-h-[178px] cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed border-[#D4D4CC] bg-[#FAFAF8]/60 p-6 text-center transition-colors hover:border-[#18181B] hover:bg-white"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D4D4CC] bg-white text-[#52525B] transition-colors group-hover:border-[#18181B] group-hover:text-[#18181B]">
-                <Plus className="h-5 w-5" />
-              </span>
-              <span className="font-display text-sm font-semibold text-[#3F3F46] group-hover:text-[#18181B]">
-                Pegar nueva categoría
-              </span>
-            </button>
+            {/* Espacio libre sobre el corcho para clavar una nueva categoría */}
+            <div className="pt-2.5">
+              <button
+                type="button"
+                onClick={() => setShowNewCategory(true)}
+                className="group flex min-h-[214px] w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-[3px] border-2 border-dashed border-[#BBA98B] bg-[#F5EFE2]/45 p-6 text-center transition-colors hover:border-[#1C1917] hover:bg-[#FFFDF7]/80"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#BBA98B] bg-[#FFFDF7] text-[#44403C] shadow-2xs transition-colors group-hover:border-[#1C1917] group-hover:text-[#1C1917]">
+                  <Plus className="h-5 w-5" />
+                </span>
+                <span className="font-note text-base font-semibold text-[#44403C] group-hover:text-[#1C1917]">
+                  Clavar nueva nota
+                </span>
+              </button>
+            </div>
           </div>
         )}
       </main>
 
-      {/* Panel lateral deslizable de la categoría seleccionada */}
+      {/* Panel lateral estilo bloc de papel */}
       <CategoryDrawer
         category={selectedCategory}
         items={selectedCategory ? (itemsByCategory.get(selectedCategory.id) ?? []) : []}
@@ -435,7 +438,7 @@ export function BoardPage() {
         onDeleteCategory={handleDeleteCategory}
       />
 
-      {/* Modal para crear nueva categoría */}
+      {/* Modal de nueva nota */}
       <NewCategoryModal
         open={showNewCategory}
         onClose={() => setShowNewCategory(false)}

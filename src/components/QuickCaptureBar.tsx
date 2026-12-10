@@ -11,6 +11,7 @@ import {
 import { Check, ChevronDown, ImagePlus, Loader2, Plus, X } from 'lucide-react'
 import type { Category } from '../types/database'
 import { extractImageFromClipboard, formatBytes, validateImageFile } from '../utils/images'
+import { getPaperPalette } from '../utils/paperTheme'
 
 interface QuickCaptureBarProps {
   categories: Category[]
@@ -92,6 +93,7 @@ export function QuickCaptureBar({
   }, [menuOpen])
 
   const activeCategory = categories.find((c) => c.id === selectedCategoryId)
+  const activePalette = activeCategory ? getPaperPalette(activeCategory.color) : null
 
   function attachFile(file: File) {
     const validationError = validateImageFile(file)
@@ -179,7 +181,7 @@ export function QuickCaptureBar({
   return (
     <section
       aria-label="Captura rápida"
-      className="sticky top-16 z-20 border-b border-[#E4E4DE] bg-[#F7F7F5]/95 py-4 backdrop-blur-xs"
+      className="sticky top-16 z-20 border-b border-[#CFC2AA] bg-[#E6DAC6]/90 py-3.5 backdrop-blur-xs"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <form
@@ -188,8 +190,8 @@ export function QuickCaptureBar({
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`rounded-xl border bg-white p-2 shadow-xs transition-colors ${
-            isDragging ? 'border-[#3b82f6] ring-2 ring-[#3b82f6]/20' : 'border-[#DDDCD4]'
+          className={`rounded-xl border bg-[#FFFDF7] p-2 shadow-[0_6px_18px_-10px_rgba(42,31,19,0.28)] transition-colors ${
+            isDragging ? 'border-[#C2410C] ring-2 ring-[#C2410C]/20' : 'border-[#D4C7B0]'
           }`}
         >
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -205,7 +207,7 @@ export function QuickCaptureBar({
                     : 'Suelta un link, dato, nota o pega una imagen (Ctrl+V)...'
                 }
                 aria-label="Suelta un link, dato, nota o pega una imagen"
-                className="min-w-0 flex-1 rounded-lg bg-transparent px-3 py-2 text-sm text-[#18181B] placeholder:text-[#71717A] focus:outline-none"
+                className="min-w-0 flex-1 rounded-lg bg-transparent px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:outline-none"
               />
 
               <input
@@ -221,15 +223,15 @@ export function QuickCaptureBar({
                 onClick={() => fileInputRef.current?.click()}
                 title="Adjuntar imagen (o pega con Ctrl+V)"
                 aria-label="Adjuntar imagen"
-                className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg p-2 text-[#52525B] transition-colors hover:bg-[#F4F4F0] hover:text-[#18181B]"
+                className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg p-2 text-[#57534E] transition-colors hover:bg-[#F3ECE0] hover:text-[#1C1917]"
               >
                 <ImagePlus className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex items-center gap-2 border-t border-[#EFEFEA] pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-2">
-              {/* Selector de categoría personalizado estilo papelería */}
-              <div ref={dropdownRef} className="relative min-w-[160px] flex-1 sm:flex-initial">
+            <div className="flex items-center gap-2 border-t border-[#EAE0CF] pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-2">
+              {/* Selector de categoría personalizado en tono de papel real */}
+              <div ref={dropdownRef} className="relative min-w-[165px] flex-1 sm:flex-initial">
                 <button
                   type="button"
                   disabled={categories.length === 0}
@@ -238,23 +240,27 @@ export function QuickCaptureBar({
                   aria-haspopup="listbox"
                   aria-expanded={menuOpen}
                   aria-label="Seleccionar categoría"
-                  className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg border px-3 py-2 text-xs font-semibold text-[#18181B] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                    menuOpen
-                      ? 'border-[#18181B] bg-white shadow-2xs'
-                      : 'border-[#E4E4DE] bg-[#FAFAF8] hover:border-[#C7C7BE] hover:bg-white'
-                  }`}
+                  style={
+                    activePalette
+                      ? {
+                          backgroundColor: menuOpen ? '#FFFDF7' : activePalette.paperBg,
+                          borderColor: menuOpen ? '#1C1917' : activePalette.borderColor,
+                        }
+                      : undefined
+                  }
+                  className="flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg border px-3 py-2 text-xs font-semibold text-[#1C1917] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
-                      style={{ backgroundColor: activeCategory?.color ?? '#3b82f6' }}
+                      className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/15"
+                      style={{ backgroundColor: activeCategory?.color ?? '#eab308' }}
                       aria-hidden="true"
                     />
                     <span className="truncate">{activeCategory?.name ?? 'Sin categoría'}</span>
                   </span>
                   <ChevronDown
-                    className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-150 ${
-                      menuOpen ? 'rotate-180 text-[#18181B]' : ''
+                    className={`h-3.5 w-3.5 shrink-0 text-[#57534E] transition-transform duration-150 ${
+                      menuOpen ? 'rotate-180 text-[#1C1917]' : ''
                     }`}
                   />
                 </button>
@@ -263,10 +269,11 @@ export function QuickCaptureBar({
                   <ul
                     role="listbox"
                     aria-label="Categorías disponibles"
-                    className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-[#DDDCD4] bg-white p-1.5 shadow-lg sm:left-auto sm:min-w-[210px]"
+                    className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-[#D4C7B0] bg-[#FFFDF7] p-1.5 shadow-xl sm:left-auto sm:min-w-[220px]"
                   >
                     {categories.map((cat) => {
                       const isSelected = cat.id === selectedCategoryId
+                      const catPalette = getPaperPalette(cat.color)
                       return (
                         <li key={cat.id} role="option" aria-selected={isSelected}>
                           <button
@@ -275,22 +282,23 @@ export function QuickCaptureBar({
                               setSelectedCategoryId(cat.id)
                               setMenuOpen(false)
                             }}
+                            style={isSelected ? { backgroundColor: catPalette.paperBg } : undefined}
                             className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
                               isSelected
-                                ? 'bg-[#F4F4F0] font-semibold text-[#18181B]'
-                                : 'font-medium text-[#3F3F46] hover:bg-[#FAFAF8] hover:text-[#18181B]'
+                                ? 'font-semibold text-[#1C1917]'
+                                : 'font-medium text-[#44403C] hover:bg-[#F5EFE4] hover:text-[#1C1917]'
                             }`}
                           >
                             <span className="flex min-w-0 items-center gap-2.5">
                               <span
-                                className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+                                className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/15"
                                 style={{ backgroundColor: cat.color }}
                                 aria-hidden="true"
                               />
                               <span className="truncate">{cat.name}</span>
                             </span>
                             {isSelected && (
-                              <Check className="h-3.5 w-3.5 shrink-0 text-[#18181B]" />
+                              <Check className="h-3.5 w-3.5 shrink-0 text-[#1C1917]" />
                             )}
                           </button>
                         </li>
@@ -303,7 +311,7 @@ export function QuickCaptureBar({
               <button
                 type="submit"
                 disabled={!canSubmit}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#18181B] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#27272A] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1C1917] px-4 py-2 text-sm font-semibold text-[#FFFDF7] transition-colors hover:bg-[#292524] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -316,18 +324,18 @@ export function QuickCaptureBar({
           </div>
 
           {attachedImage && previewUrl && (
-            <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-[#EAEAE4] bg-[#FAFAF8] px-2.5 py-2">
+            <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-[#E5DAC6] bg-[#F8F3E9] px-2.5 py-2">
               <div className="flex min-w-0 items-center gap-2.5">
                 <img
                   src={previewUrl}
                   alt="Vista previa de imagen adjunta"
-                  className="h-11 w-11 shrink-0 rounded-md border border-[#E4E4DE] object-cover"
+                  className="h-11 w-11 shrink-0 rounded-md border border-[#D8CEBC] object-cover"
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[#18181B]">
+                  <p className="truncate text-xs font-semibold text-[#1C1917]">
                     {attachedImage.name || 'Imagen pegada'}
                   </p>
-                  <p className="font-mono-data text-[11px] text-[#71717A]">
+                  <p className="font-mono-data text-[11px] text-[#57534E]">
                     {formatBytes(attachedImage.size)} · Lista para guardar
                   </p>
                 </div>
@@ -337,7 +345,7 @@ export function QuickCaptureBar({
                 type="button"
                 onClick={() => setAttachedImage(null)}
                 aria-label="Quitar imagen adjunta"
-                className="cursor-pointer rounded-md p-1.5 text-[#71717A] transition-colors hover:bg-[#EFEFEA] hover:text-[#18181B]"
+                className="cursor-pointer rounded-md p-1.5 text-[#57534E] transition-colors hover:bg-black/[0.06] hover:text-[#1C1917]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -346,7 +354,7 @@ export function QuickCaptureBar({
         </form>
 
         {imageError && (
-          <p role="alert" className="mt-2 text-xs font-medium text-[#b91c1c]">
+          <p role="alert" className="mt-2 text-xs font-medium text-[#B91C1C]">
             {imageError}
           </p>
         )}
@@ -354,7 +362,7 @@ export function QuickCaptureBar({
         {savedNotice && (
           <p
             role="status"
-            className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#2f855a]"
+            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534]"
           >
             <Check className="h-3.5 w-3.5" />
             {savedNotice}

@@ -3,6 +3,7 @@ import { Check, Copy, ExternalLink, Image as ImageIcon, Pin, PinOff, Trash2 } fr
 import { getSignedImageUrl } from '../lib/storage'
 import type { Item } from '../types/database'
 import { extractFirstHttpUrl } from '../utils/links'
+import { getPaperPalette } from '../utils/paperTheme'
 import { ImageLightbox } from './ImageLightbox'
 
 interface ItemRowProps {
@@ -34,6 +35,7 @@ export function ItemRow({ item, accentColor, onTogglePin, onDelete }: ItemRowPro
 
   const trimmedText = item.content.trim()
   const detectedUrl = trimmedText ? extractFirstHttpUrl(trimmedText) : null
+  const palette = getPaperPalette(accentColor)
 
   useEffect(() => {
     let active = true
@@ -83,30 +85,32 @@ export function ItemRow({ item, accentColor, onTogglePin, onDelete }: ItemRowPro
   return (
     <>
       <li
-        className={`rounded-lg border p-3.5 transition-colors ${
+        style={
           item.is_pinned
-            ? 'border-[#D4D4CC] bg-[#FAFAF7]'
-            : 'border-[#EAEAE4] bg-white hover:border-[#D4D4CC]'
+            ? { backgroundColor: palette.paperBg, borderColor: palette.borderColor }
+            : undefined
+        }
+        className={`rounded-lg border p-3.5 shadow-[0_2px_6px_-3px_rgba(42,31,19,0.12)] transition-colors ${
+          item.is_pinned
+            ? ''
+            : 'border-[#E2D8C7] bg-[#FFFDF8] hover:border-[#CBBFA8]'
         }`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             {item.is_pinned && (
               <span
-                className="mb-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                style={{
-                  backgroundColor: `${accentColor}1A`,
-                  color: '#18181B',
-                }}
+                className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 text-[11px] font-semibold text-[#1C1917]"
+                style={{ backgroundColor: palette.badgeBg }}
               >
-                <Pin className="h-3 w-3" style={{ color: accentColor }} />
+                <Pin className="h-3 w-3" style={{ color: palette.pinColor }} />
                 Fijada
               </span>
             )}
 
             {trimmedText && (
               <p
-                className={`break-words whitespace-pre-wrap text-sm leading-relaxed text-[#18181B] ${
+                className={`break-words whitespace-pre-wrap text-sm leading-relaxed text-[#1C1917] ${
                   detectedUrl ? 'font-mono-data text-[13px]' : ''
                 }`}
               >
@@ -117,23 +121,23 @@ export function ItemRow({ item, accentColor, onTogglePin, onDelete }: ItemRowPro
             {item.image_path && (
               <div className={trimmedText ? 'mt-2.5' : ''}>
                 {loadingImage ? (
-                  <div className="h-36 w-full animate-pulse rounded-lg border border-[#EAEAE4] bg-[#F4F4F0]" />
+                  <div className="h-36 w-full animate-pulse rounded-lg border border-[#E2D8C7] bg-[#F3ECE0]" />
                 ) : imageUrl ? (
                   <button
                     type="button"
                     onClick={() => setLightboxOpen(true)}
-                    className="group relative block w-full cursor-zoom-in overflow-hidden rounded-lg border border-[#E5E5DF] bg-[#FAFAF8]"
+                    className="group relative block w-full cursor-zoom-in overflow-hidden rounded-lg border border-[#D8CEBC] bg-[#FFFDF7] p-1 shadow-2xs"
                     title="Clic para ampliar imagen"
                   >
                     <img
                       src={imageUrl}
                       alt={trimmedText || 'Imagen guardada'}
                       loading="lazy"
-                      className="max-h-60 w-full object-cover transition-transform duration-200 group-hover:scale-[1.01]"
+                      className="max-h-60 w-full rounded-[5px] object-cover transition-transform duration-200 group-hover:scale-[1.01]"
                     />
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2 rounded-lg border border-dashed border-[#D4D4CC] bg-[#FAFAF8] px-3 py-2 text-xs text-[#71717A]">
+                  <div className="flex items-center gap-2 rounded-lg border border-dashed border-[#D4C7B0] bg-[#FAF5EB] px-3 py-2 text-xs text-[#57534E]">
                     <ImageIcon className="h-4 w-4" />
                     No se pudo cargar la imagen.
                   </div>
@@ -141,13 +145,13 @@ export function ItemRow({ item, accentColor, onTogglePin, onDelete }: ItemRowPro
               </div>
             )}
 
-            <p className="mt-2 font-mono-data text-[11px] text-[#71717A]">
+            <p className="mt-2 font-mono-data text-[11px] text-[#78716C]">
               {formatShortDate(item.created_at)}
             </p>
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#F1F1EC] pt-2.5">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-black/[0.07] pt-2.5">
           <button
             type="button"
             onClick={handlePinClick}
@@ -155,8 +159,8 @@ export function ItemRow({ item, accentColor, onTogglePin, onDelete }: ItemRowPro
             title={item.is_pinned ? 'Desfijar nota' : 'Fijar arriba'}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
               item.is_pinned
-                ? 'bg-[#18181B] text-white hover:bg-[#27272A]'
-                : 'bg-[#F4F4F0] text-[#3F3F46] hover:bg-[#E7E7E0] hover:text-[#18181B]'
+                ? 'bg-[#1C1917] text-[#FFFDF7] hover:bg-[#292524]'
+                : 'bg-[#F3ECE0] text-[#44403C] hover:bg-[#E7DEC9] hover:text-[#1C1917]'
             }`}
           >
             {item.is_pinned ? (
@@ -177,11 +181,11 @@ export function ItemRow({ item, accentColor, onTogglePin, onDelete }: ItemRowPro
               type="button"
               onClick={handleCopy}
               title="Copiar texto al portapapeles"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#F4F4F0] px-2.5 py-1.5 text-xs font-medium text-[#3F3F46] transition-colors hover:bg-[#E7E7E0] hover:text-[#18181B]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#F3ECE0] px-2.5 py-1.5 text-xs font-medium text-[#44403C] transition-colors hover:bg-[#E7DEC9] hover:text-[#1C1917]"
             >
               {copied ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-[#2f855a]" />
+                  <Check className="h-3.5 w-3.5 text-[#166534]" />
                   Copiado
                 </>
               ) : (
@@ -198,7 +202,7 @@ export function ItemRow({ item, accentColor, onTogglePin, onDelete }: ItemRowPro
               type="button"
               onClick={() => setLightboxOpen(true)}
               title="Ampliar imagen"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#F4F4F0] px-2.5 py-1.5 text-xs font-medium text-[#3F3F46] transition-colors hover:bg-[#E7E7E0] hover:text-[#18181B]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#F3ECE0] px-2.5 py-1.5 text-xs font-medium text-[#44403C] transition-colors hover:bg-[#E7DEC9] hover:text-[#1C1917]"
             >
               <ImageIcon className="h-3.5 w-3.5" />
               Ver imagen
@@ -211,7 +215,7 @@ export function ItemRow({ item, accentColor, onTogglePin, onDelete }: ItemRowPro
               target="_blank"
               rel="noopener noreferrer"
               title="Abrir enlace en una pestaña nueva"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#EFF6FF] px-2.5 py-1.5 text-xs font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#E0EEFF] px-2.5 py-1.5 text-xs font-medium text-[#1D4ED8] transition-colors hover:bg-[#CFE4FF]"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               Abrir enlace
@@ -223,7 +227,7 @@ export function ItemRow({ item, accentColor, onTogglePin, onDelete }: ItemRowPro
             onClick={handleDeleteClick}
             disabled={busy}
             title="Eliminar nota"
-            className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-[#71717A] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C] disabled:opacity-50"
+            className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-[#78716C] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C] disabled:opacity-50"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Eliminar

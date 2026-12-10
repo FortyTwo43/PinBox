@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react'
 import { BrandMark } from '../components/BrandMark'
+import { Pushpin } from '../components/Pushpin'
 import { useAuth } from '../context/AuthContext'
+import { getPaperPalette } from '../utils/paperTheme'
 
 interface AuthPageProps {
   mode: 'login' | 'register'
@@ -28,6 +30,7 @@ export function AuthPage({ mode }: AuthPageProps) {
   }
 
   const isRegister = mode === 'register'
+  const notePalette = getPaperPalette(isRegister ? '#2f855a' : '#eab308')
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -61,14 +64,14 @@ export function AuthPage({ mode }: AuthPageProps) {
   }
 
   return (
-    <div className="canvas-dot-grid flex min-h-screen flex-col">
+    <div className="corkboard-surface flex min-h-screen flex-col">
       <header className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-4 sm:px-6">
         <Link to="/" aria-label="Volver al inicio">
           <BrandMark size="sm" />
         </Link>
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#52525B] transition-colors hover:text-[#18181B]"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#CFC2AA] bg-[#FFFDF7]/90 px-3 py-1.5 text-sm font-medium text-[#44403C] transition-colors hover:bg-[#FFFDF7] hover:text-[#1C1917]"
         >
           <ArrowLeft className="h-4 w-4" />
           Volver
@@ -76,20 +79,34 @@ export function AuthPage({ mode }: AuthPageProps) {
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 py-10">
-        <div className="sticky-note w-full max-w-md overflow-hidden rounded-sm">
+        <div
+          style={
+            {
+              '--note-tilt': isRegister ? '0.6deg' : '-0.6deg',
+              backgroundColor: notePalette.paperBg,
+              borderColor: notePalette.borderColor,
+            } as CSSProperties
+          }
+          className="real-sticky-note paper-grain w-full max-w-md rounded-[3px] border"
+        >
+          <span className="pointer-events-none absolute -top-2.5 left-1/2 z-20 -translate-x-1/2">
+            <Pushpin color={notePalette.pinColor} highlight={notePalette.pinHighlight} />
+          </span>
+
           <div
-            className="h-2 w-full"
-            style={{ backgroundColor: isRegister ? '#2f855a' : '#3b82f6' }}
+            className="h-6 w-full border-b border-black/[0.06]"
+            style={{ backgroundColor: notePalette.adhesiveBg }}
+            aria-hidden="true"
           />
 
           <div className="p-6 pb-8 sm:p-8 sm:pb-10">
-            <h1 className="font-display text-2xl font-bold text-[#18181B]">
-              {isRegister ? 'Crea tu pizarrón en PinBox' : 'Inicia sesión en PinBox'}
+            <h1 className="font-note text-2xl font-bold text-[#1C1917]">
+              {isRegister ? 'Crea tu pizarrón' : 'Entra a tu pizarrón'}
             </h1>
-            <p className="mt-1.5 text-sm text-[#52525B]">
+            <p className="mt-1.5 text-sm text-[#44403C]">
               {isRegister
-                ? 'Al registrarte crearemos tu primera nota "General" para que guardes datos de inmediato.'
-                : 'Accede a tus categorías y notas guardadas desde cualquier dispositivo.'}
+                ? 'Al registrarte clavaremos tu primera nota "General" para que guardes datos de inmediato.'
+                : 'Accede a tus notas pegadas, enlaces y capturas desde cualquier dispositivo.'}
             </p>
 
             {confirmationSent ? (
@@ -116,7 +133,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                 <div>
                   <label
                     htmlFor="auth-email"
-                    className="mb-1.5 block text-sm font-medium text-[#27272A]"
+                    className="mb-1.5 block text-sm font-semibold text-[#1C1917]"
                   >
                     Correo electrónico
                   </label>
@@ -128,14 +145,14 @@ export function AuthPage({ mode }: AuthPageProps) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="tu@correo.com"
-                    className="w-full rounded-lg border border-[#D4D4CC] bg-[#FAFAF8] px-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-[#71717A] transition-colors focus:border-[#3b82f6] focus:bg-white"
+                    className="w-full rounded-lg border border-black/15 bg-white/85 px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] transition-colors focus:border-[#1C1917] focus:bg-white"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="auth-password"
-                    className="mb-1.5 block text-sm font-medium text-[#27272A]"
+                    className="mb-1.5 block text-sm font-semibold text-[#1C1917]"
                   >
                     Contraseña
                   </label>
@@ -148,7 +165,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={isRegister ? 'Mínimo 6 caracteres' : 'Tu contraseña'}
-                    className="w-full rounded-lg border border-[#D4D4CC] bg-[#FAFAF8] px-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-[#71717A] transition-colors focus:border-[#3b82f6] focus:bg-white"
+                    className="w-full rounded-lg border border-black/15 bg-white/85 px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] transition-colors focus:border-[#1C1917] focus:bg-white"
                   />
                 </div>
 
@@ -165,7 +182,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#18181B] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#27272A] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-[#FFFDF7] transition-colors hover:bg-[#292524] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   {isRegister ? 'Crear cuenta' : 'Entrar al pizarrón'}
@@ -173,13 +190,13 @@ export function AuthPage({ mode }: AuthPageProps) {
               </form>
             )}
 
-            <p className="mt-6 text-center text-sm text-[#52525B]">
+            <p className="mt-6 text-center text-sm text-[#44403C]">
               {isRegister ? (
                 <>
                   ¿Ya tienes cuenta?{' '}
                   <Link
                     to="/login"
-                    className="font-semibold text-[#18181B] underline decoration-[#A1A19A] underline-offset-4 hover:decoration-[#18181B]"
+                    className="font-semibold text-[#1C1917] underline decoration-[#78716C] underline-offset-4 hover:decoration-[#1C1917]"
                   >
                     Inicia sesión
                   </Link>
@@ -189,7 +206,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                   ¿Primera vez en PinBox?{' '}
                   <Link
                     to="/register"
-                    className="font-semibold text-[#18181B] underline decoration-[#A1A19A] underline-offset-4 hover:decoration-[#18181B]"
+                    className="font-semibold text-[#1C1917] underline decoration-[#78716C] underline-offset-4 hover:decoration-[#1C1917]"
                   >
                     Crear cuenta gratis
                   </Link>
@@ -198,7 +215,7 @@ export function AuthPage({ mode }: AuthPageProps) {
             </p>
           </div>
 
-          <div className="sticky-note-dogear" aria-hidden="true" />
+          <div className="paper-curl-corner" aria-hidden="true" />
         </div>
       </main>
     </div>
