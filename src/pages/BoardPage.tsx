@@ -7,8 +7,10 @@ import { QuickCaptureBar } from '../components/QuickCaptureBar'
 import { StickyCategoryCard } from '../components/StickyCategoryCard'
 import { DEFAULT_CATEGORY_COLOR } from '../constants/colors'
 import { useAuth } from '../context/AuthContext'
+import { removeNoteImages, uploadNoteImage } from '../lib/storage'
 import { supabase } from '../lib/supabase'
 import type { Category, Item } from '../types/database'
+import { extractImageFromClipboard } from '../utils/images'
 import { sortItems } from '../utils/items'
 import { applyCategoryRealtimeEvent, applyItemRealtimeEvent } from '../utils/realtime'
 
@@ -22,6 +24,8 @@ export function BoardPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const [showNewCategory, setShowNewCategory] = useState(false)
   const [realtimeConnected, setRealtimeConnected] = useState(false)
+  const [quickCapturePastedFile, setQuickCapturePastedFile] = useState<File | null>(null)
+  const [drawerPastedFile, setDrawerPastedFile] = useState<File | null>(null)
 
   const loadBoard = useCallback(async () => {
     if (!user) return
@@ -29,10 +33,7 @@ export function BoardPage() {
     setError(null)
 
     const [catRes, itemRes] = await Promise.all([
-      supabase
-        .from('categories')
-        .select('*')
-        .order('created_at', { ascending: true }),
+      supabase.from('categories').select('*').order('created_at', { ascending: true }),
       supabase
         .from('items')
         .select('*')
@@ -73,6 +74,25 @@ export function BoardPage() {
   useEffect(() => {
     void loadBoard()
   }, [loadBoard])
+
+  // Atajo global Ctrl+V en cualquier parte del pizarrón para pegar imágenes al instante
+  useEffect(() => {
+    function handleWindowPaste(event: globalThis.ClipboardEvent) {
+      if (showNewCategory) return
+      const file = extractImageFromClipboard(event.clipboardData)
+      if (!file) return
+
+      event.preventDefault()
+      if (selectedCategoryId) {
+        setDrawerPastedFile(file)
+      } else {
+        setQuickCapturePastedFile(file)
+      }
+    }
+
+    window.addEventListener('paste', handleWindowPaste)
+    return () => window.removeEventListener('paste', handleWindowPaste)
+  }, [selectedCategoryId, showNewCategory])
 
   // Suscripción en tiempo real a cambios en categories e items
   useEffect(() => {
@@ -153,9 +173,30 @@ export function BoardPage() {
     [categories, selectedCategoryId],
   )
 
-  async function handleAddItem(categoryId: string, content: string): Promise<boolean> {
-    if (!user) return false
+  const clearQuickCapturePastedFile = useCallback(() => {
+    setQuickCapturePastedFile(null)
+  }, [])
+
+  const clearDrawerPastedFile = useCallback(() => {
+    setDrawerPastedFile(null)
+  }, [])
+
+  async function handleAddItem(
+    categoryId: string,
+    content: string,
+    imageFile?: File | null,
+  ): Promise<string | null> {
+    if (!user) return 'Sesión no válida.'
     setError(null)
+
+    let uploadedPath: string | null = null
+    if (imageFile) {
+      const uploadRes = await uploadNoteImage(user.id, imageFile)
+      if (uploadRes.error || !uploadRes.path) {
+        return uploadRes.error ?? 'No se pudo subir la imagen.'
+      }
+      uploadedPath = uploadRes.path
+    }
 
     const { data, error: insertError } = await supabase
       .from('items')
@@ -163,21 +204,28 @@ export function BoardPage() {
         user_id: user.id,
         category_id: categoryId,
         content,
+        image_path: uploadedPath,
       })
       .select()
       .single()
 
     if (insertError || !data) {
-      setError('No se pudo guardar la nota. Intenta de nuevo.')
-      return false
+      if (uploadedPath) {
+        await removeNoteImages([uploadedPath])
+      }
+      return 'No se pudo guardar la nota. Intenta de nuevo.'
     }
 
-    setItems((prev) => sortItems([data, ...prev]))
-    return true
+    setItems((prev) => sortItems([data, ...prev.filter((row) => row.id !== data.id)]))
+    return null
   }
 
-  async function handleQuickCapture(content: string, categoryId: string): Promise<boolean> {
-    return handleAddItem(categoryId, content)
+  async function handleQuickCapture(
+    content: string,
+    categoryId: string,
+    imageFile?: File | null,
+  ): Promise<string | null> {
+    return handleAddItem(categoryId, content, imageFile)
   }
 
   async function handleCreateCategory(name: string, color: string): Promise<string | null> {
@@ -198,7 +246,7 @@ export function BoardPage() {
       return 'No se pudo crear la categoría. Intenta nuevamente.'
     }
 
-    setCategories((prev) => [...prev, data])
+    setCategories((prev) => (prev.some((c) => c.id === data.id) ? prev : [...prev, data]))
     return null
   }
 
@@ -221,20 +269,28 @@ export function BoardPage() {
     setItems((prev) => sortItems(prev.map((row) => (row.id === item.id ? data : row))))
   }
 
-  async function handleDeleteItem(itemId: string): Promise<void> {
+  async function handleDeleteItem(item: Item): Promise<void> {
     setError(null)
-    const { error: deleteError } = await supabase.from('items').delete().eq('id', itemId)
+    const { error: deleteError } = await supabase.from('items').delete().eq('id', item.id)
 
     if (deleteError) {
       setError('No se pudo eliminar la nota.')
       return
     }
 
-    setItems((prev) => prev.filter((row) => row.id !== itemId))
+    if (item.image_path) {
+      await removeNoteImages([item.image_path])
+    }
+
+    setItems((prev) => prev.filter((row) => row.id !== item.id))
   }
 
   async function handleDeleteCategory(categoryId: string): Promise<void> {
     setError(null)
+    const imagePathsToRemove = items
+      .filter((item) => item.category_id === categoryId && item.image_path)
+      .map((item) => item.image_path as string)
+
     const { error: deleteError } = await supabase
       .from('categories')
       .delete()
@@ -243,6 +299,10 @@ export function BoardPage() {
     if (deleteError) {
       setError('No se pudo eliminar la categoría.')
       return
+    }
+
+    if (imagePathsToRemove.length > 0) {
+      await removeNoteImages(imagePathsToRemove)
     }
 
     setCategories((prev) => prev.filter((c) => c.id !== categoryId))
@@ -285,7 +345,12 @@ export function BoardPage() {
       </header>
 
       {/* Barra superior de captura rápida */}
-      <QuickCaptureBar categories={categories} onSave={handleQuickCapture} />
+      <QuickCaptureBar
+        categories={categories}
+        externalImageFile={quickCapturePastedFile}
+        onExternalImageConsumed={clearQuickCapturePastedFile}
+        onSave={handleQuickCapture}
+      />
 
       {/* Lienzo principal de categorías (Notas pegadas) */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
@@ -293,7 +358,9 @@ export function BoardPage() {
           <div>
             <h1 className="font-display text-2xl font-bold text-[#18181B]">Tu pizarrón</h1>
             <p className="mt-1 text-sm text-[#52525B]">
-              Haz clic en cualquier nota pegada para ver o agregar elementos directamente.
+              Haz clic en cualquier nota pegada para verla, o presiona{' '}
+              <span className="font-mono-data text-xs text-[#18181B]">Ctrl+V</span> para pegar una
+              imagen al instante.
             </p>
           </div>
 
@@ -359,6 +426,8 @@ export function BoardPage() {
       <CategoryDrawer
         category={selectedCategory}
         items={selectedCategory ? (itemsByCategory.get(selectedCategory.id) ?? []) : []}
+        externalImageFile={drawerPastedFile}
+        onExternalImageConsumed={clearDrawerPastedFile}
         onClose={() => setSelectedCategoryId(null)}
         onAddItem={handleAddItem}
         onTogglePin={handleTogglePin}

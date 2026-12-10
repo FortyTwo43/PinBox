@@ -1,4 +1,4 @@
-import { Pin } from 'lucide-react'
+import { Image as ImageIcon, Pin } from 'lucide-react'
 import type { Category, Item } from '../types/database'
 
 interface StickyCategoryCardProps {
@@ -57,14 +57,20 @@ export function StickyCategoryCard({
 
           <div className="mt-3 space-y-1.5">
             {previewItems.length > 0 ? (
-              previewItems.map((item) => (
-                <p
-                  key={item.id}
-                  className="truncate font-mono-data text-xs text-[#52525B]"
-                >
-                  {item.content}
-                </p>
-              ))
+              previewItems.map((item) => {
+                const text = item.content.trim()
+                return (
+                  <p
+                    key={item.id}
+                    className="flex items-center gap-1.5 truncate font-mono-data text-xs text-[#52525B]"
+                  >
+                    {item.image_path && (
+                      <ImageIcon className="h-3.5 w-3.5 shrink-0 text-[#71717A]" aria-hidden="true" />
+                    )}
+                    <span className="truncate">{text || 'Imagen guardada'}</span>
+                  </p>
+                )
+              })
             ) : (
               <p className="text-xs text-[#A1A1AA]">Sin notas todavía. Haz clic para abrir.</p>
             )}
