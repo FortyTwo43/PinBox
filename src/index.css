@@ -2,15 +2,18 @@
 
 @layer base {
   :root {
-    --canvas-bg: #F7F7F5;
-    --canvas-dot: #D5D3CA;
-    --paper-bg: #FFFFFF;
-    --ink-primary: #18181B;
-    --ink-secondary: #52525B;
-    --ink-muted: #71717A;
-    --border-hairline: #E4E4DE;
-    --accent-cobalt: #2563EB;
+    --cork-base: #E6DAC6;
+    --cork-deep: #D9C9AE;
+    --cork-light: #EFE6D6;
+    --wood-rail: #5C4430;
+    --paper-ivory: #FFFDF7;
+    --ink-primary: #1C1917;
+    --ink-secondary: #44403C;
+    --ink-muted: #78716C;
+    --border-warm: #D8CEBC;
+    --accent-pin: #C2410C;
     --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+    --font-note: 'Shantell Sans', cursive, system-ui, sans-serif;
     --font-sans: 'Source Sans 3', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   }
@@ -18,7 +21,7 @@
   html {
     font-family: var(--font-sans);
     color: var(--ink-primary);
-    background-color: var(--canvas-bg);
+    background-color: var(--cork-base);
     scroll-behavior: smooth;
   }
 
@@ -27,22 +30,27 @@
     letter-spacing: -0.025em;
   }
 
+  .font-note {
+    font-family: var(--font-note);
+    letter-spacing: -0.01em;
+  }
+
   .font-mono-data {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
 
   ::selection {
-    background-color: #DBEAFE;
-    color: #1E3A8A;
+    background-color: #FDE68A;
+    color: #1C1917;
   }
 
   input, textarea, select {
-    caret-color: var(--accent-cobalt);
+    caret-color: var(--accent-pin);
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent-cobalt);
+    outline: 2px solid #9A3412;
     outline-offset: 2px;
   }
 
@@ -56,64 +64,163 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #D4D4CE;
+    background: #C4B59D;
     border-radius: 999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #A1A19A;
+    background: #9E8B70;
   }
 }
 
-/* Lienzo Arquitectónico de Puntos */
-.canvas-dot-grid {
-  background-color: var(--canvas-bg);
-  background-image: radial-gradient(var(--canvas-dot) 1.15px, transparent 1.15px);
-  background-size: 22px 22px;
+/* Tablero de corcho fino / estudio cálido con grano orgánico y luz cenital */
+.corkboard-surface {
+  background-color: var(--cork-base);
+  background-image:
+    radial-gradient(ellipse 90% 55% at 50% 0%, rgba(255, 252, 244, 0.55) 0%, rgba(255, 252, 244, 0) 70%),
+    radial-gradient(rgba(120, 92, 58, 0.14) 0.9px, transparent 0.9px),
+    radial-gradient(rgba(168, 134, 92, 0.12) 0.8px, transparent 0.8px),
+    linear-gradient(180deg, #EBE1CF 0%, #E3D6C0 52%, #DDD0B7 100%);
+  background-size:
+    100% 100%,
+    14px 14px,
+    23px 23px,
+    100% 100%;
+  background-position:
+    0 0,
+    0 0,
+    7px 9px,
+    0 0;
 }
 
-/* Nota pegada estilo papelería japonesa (banda superior, sombra de contacto, esquina doblada) */
-.sticky-note {
+/* Textura sutil de fibra de papel sobre cada nota */
+.paper-grain {
+  background-image:
+    radial-gradient(rgba(28, 25, 23, 0.03) 0.75px, transparent 0.75px),
+    linear-gradient(175deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 42%, rgba(28, 25, 23, 0.035) 100%);
+  background-size: 9px 9px, 100% 100%;
+}
+
+/* Nota física pegada en la pizarra con efecto real de papel levantado (paper curl) */
+.real-sticky-note {
   position: relative;
-  background-color: var(--paper-bg);
-  border: 1px solid #E5E5DF;
+  transform: rotate(var(--note-tilt, 0deg));
   box-shadow:
-    0 1px 2px rgba(24, 24, 27, 0.05),
-    0 6px 16px -8px rgba(24, 24, 27, 0.12);
+    0 1px 1px rgba(42, 31, 19, 0.08),
+    0 4px 10px -3px rgba(42, 31, 19, 0.14),
+    0 14px 22px -14px rgba(42, 31, 19, 0.28);
   transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease;
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
-.sticky-note:hover {
-  transform: translateY(-3px);
+/* Sombras anguladas bajo las esquinas inferiores para simular que el papel despega del corcho */
+.real-sticky-note::before,
+.real-sticky-note::after {
+  content: '';
+  position: absolute;
+  bottom: 9px;
+  width: 44%;
+  height: 16px;
+  z-index: -1;
+  box-shadow: 0 12px 14px rgba(44, 31, 16, 0.26);
+  transition: box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1), bottom 240ms ease;
+  pointer-events: none;
+}
+
+.real-sticky-note::before {
+  left: 10px;
+  transform: rotate(-2.8deg);
+}
+
+.real-sticky-note::after {
+  right: 10px;
+  transform: rotate(2.8deg);
+}
+
+.real-sticky-note:hover,
+.real-sticky-note[data-active='true'] {
+  transform: rotate(0deg) translateY(-5px) scale(1.012);
   box-shadow:
-    0 4px 10px -2px rgba(24, 24, 27, 0.08),
-    0 14px 28px -12px rgba(24, 24, 27, 0.16);
-  border-color: #D4D4CC;
+    0 2px 4px rgba(42, 31, 19, 0.08),
+    0 14px 24px -8px rgba(42, 31, 19, 0.22),
+    0 24px 36px -18px rgba(42, 31, 19, 0.3);
+  z-index: 10;
 }
 
-/* Esquina inferior derecha doblada (dog-ear) */
-.sticky-note-dogear {
+.real-sticky-note:hover::before,
+.real-sticky-note:hover::after,
+.real-sticky-note[data-active='true']::before,
+.real-sticky-note[data-active='true']::after {
+  bottom: 7px;
+  box-shadow: 0 18px 20px rgba(44, 31, 16, 0.28);
+}
+
+/* Doblez sutil en la esquina inferior derecha sobre el color real de la hoja */
+.paper-curl-corner {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   pointer-events: none;
   background: linear-gradient(
     135deg,
-    #F1F0EA 0%,
-    #E6E5DD 48%,
-    #F7F7F5 50%,
-    #F7F7F5 100%
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(28, 25, 23, 0.08) 46%,
+    rgba(28, 25, 23, 0.14) 50%,
+    transparent 52%
   );
-  border-top-left-radius: 4px;
-  box-shadow: -1px -1px 2px rgba(24, 24, 27, 0.06);
+  border-top-left-radius: 5px;
 }
 
-/* Panel lateral animación suave */
+/* Hoja de manifiesto / ficha de escritorio en papel marfil clavada */
+.pinned-sheet {
+  position: relative;
+  background-color: var(--paper-ivory);
+  border: 1px solid #DDD2BE;
+  box-shadow:
+    0 1px 2px rgba(42, 31, 19, 0.07),
+    0 12px 28px -12px rgba(42, 31, 19, 0.22);
+}
+
+/* Papel rayado muy sutil para el cuerpo del bloc del Drawer */
+.paper-pad-lines {
+  background-color: #FFFDF8;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    rgba(168, 152, 128, 0.14) 31px,
+    rgba(168, 152, 128, 0.14) 32px
+  );
+}
+
+/* Chincheta / Pin realista con brillo especular y sombra proyectada */
+.pushpin-head {
+  position: relative;
+  border-radius: 9999px;
+  box-shadow:
+    inset -2px -3px 5px rgba(28, 25, 23, 0.34),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.48),
+    0 2px 3px rgba(28, 25, 23, 0.32),
+    4px 7px 7px -1px rgba(42, 31, 19, 0.34);
+}
+
+.pushpin-head::after {
+  content: '';
+  position: absolute;
+  top: 22%;
+  left: 24%;
+  width: 30%;
+  height: 28%;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.65);
+  filter: blur(0.4px);
+}
+
+/* Animación suave del panel lateral */
 @keyframes drawerSlideIn {
   from {
     transform: translateX(100%);
