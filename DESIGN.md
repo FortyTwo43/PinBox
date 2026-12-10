@@ -1,36 +1,28 @@
 # Design System — PinBox
 
-## Visual World: Lienzo Arquitectónico de Puntos
+## Visual World: Corcho de Estudio y Post-it Real
 
-PinBox adopta una dirección inspirada en la **papelería japonesa limpia** (Muji / Midori) sobre un pizarrón arquitectónico de puntos. La interfaz prioriza la memoria espacial y la velocidad de escaneo sobre la decoración.
+PinBox se construye sobre un **tablero de corcho fino / estudio cálido** donde cada categoría se comporta como una **nota adhesiva real clavada con chincheta**. La metáfora física guía el color del papel, las sombras de curvatura (*paper curl*) y la inclinación orgánica, mientras la lectura de enlaces, cuentas bancarias e imágenes conserva precisión de herramienta diaria.
 
-## Color Tokens
+## Color & Material Tokens
 
-- **Canvas (`--canvas-bg`)**: `#F7F7F5` con malla de puntos `#D5D3CA` (`22px × 22px`).
-- **Paper (`--paper-bg`)**: `#FFFFFF`
-- **Primary Ink (`--ink-primary`)**: `#18181B`
-- **Secondary Ink (`--ink-secondary`)**: `#52525B`
-- **Muted Ink (`--ink-muted`)**: `#71717A`
-- **Hairline Border (`--border-hairline`)**: `#E4E4DE`
-- **Primary Accent (`--accent-cobalt`)**: `#2563EB`
-- **Curated Category Swatches**:
-  - Cobalto `#3b82f6` (por defecto para `"General"`)
-  - Terracota `#d95d39`
-  - Salvia `#2f855a`
-  - Mostaza `#d69e2e`
-  - Ciruela `#7c3aed`
-  - Arcilla `#db2777`
-  - Turquesa `#0d9488`
-  - Grafito `#334155`
+- **Tablero de corcho (`--cork-base`)**: `#E6DAC6` con micro-grano procedural cálido y luz cenital sutil (`.corkboard-surface`).
+- **Marco superior**: `#EFE7D8` con borde cálido `#CFC2AA`.
+- **Papel marfil (`--paper-ivory`)**: `#FFFDF7` (hojas de manifiesto, barra de captura rápida y bloc rayado del Drawer).
+- **Tinta principal (`--ink-primary`)**: `#1C1917` (contraste >10:1 sobre todos los tonos de papel teñido).
+- **Tinta secundaria (`--ink-secondary`)**: `#44403C` / `#78716C`.
+- **Papel teñido dinámico (`getPaperPalette(hex)`)**: cualquier color hexadecimal elegido por el usuario se mezcla sobre `#FFFDF5` para producir el cuerpo de papel (`22%`), la banda engomada superior (`34%`), el borde armónico (`42%`) y el color de la chincheta realista.
+- **Paleta curada**: Amarillo Post-it `#eab308`, Cobalto `#3b82f6`, Terracota `#d95d39`, Salvia `#2f855a`, Lavanda `#7c3aed`, Rosa Papel `#db2777`, Menta `#0d9488`, Grafito `#475569`.
 
 ## Typography
 
-- **Display / Headings (`--font-display`)**: `Bricolage Grotesque` (weights 500–700, tracking `-0.025em`).
-- **Body / UI (`--font-sans`)**: `Source Sans 3` (weights 400–600).
-- **Data / Links / Counters (`--font-mono`)**: `JetBrains Mono` con `font-variant-numeric: tabular-nums`.
+- **Display / Titulares (`--font-display`)**: `Bricolage Grotesque` (weights 500–700, tracking `-0.025em`).
+- **Títulos de Notas Pegadas (`--font-note`)**: `Shantell Sans` (weights 500–700) — sensación de rotulador de estudio con legibilidad limpia.
+- **UI y lectura (`--font-sans`)**: `Source Sans 3` (weights 400–600).
+- **Enlaces, códigos y contadores (`--font-mono`)**: `JetBrains Mono` con `font-variant-numeric: tabular-nums`.
 
-## Signature Components
+## Signature Moves
 
-- **Sticky Category Note (`.sticky-note`)**: Tarjeta de papel blanco con banda superior sólida del color de la categoría, marca sutil de sujeción centrada, esquina inferior derecha doblada (`.sticky-note-dogear`) y sombra corta de contacto que se eleva `-3px` en hover.
-- **Category Drawer**: Panel lateral deslizable desde la derecha (`max-w-lg`) con banda superior en el color de la categoría, barra de entrada directa y lista ordenada (`is_pinned DESC, created_at DESC`), manteniendo visible el pizarrón detrás.
-- **Quick Capture Bar**: Barra superior fija con campo de entrada rápida, selector de categoría con punto de color (por defecto `"General"`) y botón `"Guardar"`.
+- **Real Sticky Note (`.real-sticky-note`)**: Hoja de papel teñido con grano sutil (`.paper-grain`), banda engomada superior, **chincheta 3D realista** (`<Pushpin />`) con brillo especular y sombra proyectada, inclinación determinista (`-1.45°` a `+1.25°`) que se endereza suavemente al pasar el cursor, y sombras anguladas inferiores (`.real-sticky-note::before/::after`) que simulan el despegue del papel (*paper curl*).
+- **Category Drawer (Bloc rayado)**: Hoja de bloc con cabecera tintada en el color de la categoría + chincheta y cuerpo con líneas de cuaderno muy sutiles (`.paper-pad-lines`), manteniendo el corcho visible detrás.
+- **Interactive Landing Corkboard (`/`)**: El primer viewport es directamente el pizarrón real: hoja de manifiesto clavada + tira descartada del "Chat contigo mismo (Antes)" + 4 notas reales clicables donde el visitante puede fijar y copiar elementos en vivo antes de registrarse.
