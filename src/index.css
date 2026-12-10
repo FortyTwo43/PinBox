@@ -107,36 +107,12 @@
   transform: rotate(var(--note-tilt, 0deg));
   box-shadow:
     0 1px 1px rgba(42, 31, 19, 0.08),
-    0 4px 10px -3px rgba(42, 31, 19, 0.14),
-    0 14px 22px -14px rgba(42, 31, 19, 0.28);
+    0 6px 12px -4px rgba(42, 31, 19, 0.16),
+    0 18px 24px -14px rgba(42, 31, 19, 0.34);
   transition:
     transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
-}
-
-/* Sombras anguladas bajo las esquinas inferiores para simular que el papel despega del corcho */
-.real-sticky-note::before,
-.real-sticky-note::after {
-  content: '';
-  position: absolute;
-  bottom: 9px;
-  width: 44%;
-  height: 16px;
-  z-index: -1;
-  box-shadow: 0 12px 14px rgba(44, 31, 16, 0.26);
-  transition: box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1), bottom 240ms ease;
-  pointer-events: none;
-}
-
-.real-sticky-note::before {
-  left: 10px;
-  transform: rotate(-2.8deg);
-}
-
-.real-sticky-note::after {
-  right: 10px;
-  transform: rotate(2.8deg);
 }
 
 .real-sticky-note:hover,
@@ -144,17 +120,9 @@
   transform: rotate(0deg) translateY(-5px) scale(1.012);
   box-shadow:
     0 2px 4px rgba(42, 31, 19, 0.08),
-    0 14px 24px -8px rgba(42, 31, 19, 0.22),
-    0 24px 36px -18px rgba(42, 31, 19, 0.3);
+    0 14px 22px -8px rgba(42, 31, 19, 0.22),
+    0 26px 34px -16px rgba(42, 31, 19, 0.36);
   z-index: 10;
-}
-
-.real-sticky-note:hover::before,
-.real-sticky-note:hover::after,
-.real-sticky-note[data-active='true']::before,
-.real-sticky-note[data-active='true']::after {
-  bottom: 7px;
-  box-shadow: 0 18px 20px rgba(44, 31, 16, 0.28);
 }
 
 /* Doblez sutil en la esquina inferior derecha sobre el color real de la hoja */
@@ -162,17 +130,18 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   pointer-events: none;
   background: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.45) 0%,
-    rgba(28, 25, 23, 0.08) 46%,
-    rgba(28, 25, 23, 0.14) 50%,
-    transparent 52%
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(28, 25, 23, 0.07) 48%,
+    rgba(230, 218, 198, 0.92) 50%,
+    rgba(230, 218, 198, 0.95) 100%
   );
-  border-top-left-radius: 5px;
+  border-top-left-radius: 4px;
+  box-shadow: -1px -1px 2px rgba(42, 31, 19, 0.08);
 }
 
 /* Hoja de manifiesto / ficha de escritorio en papel marfil clavada */

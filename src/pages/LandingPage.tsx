@@ -289,7 +289,7 @@ export function LandingPage() {
         {/* PIZARRÓN INTERACTIVO EN VIVO: Notas físicas clicables + Hoja abierta al lado */}
         <section
           aria-label="Prueba interactiva del pizarrón PinBox"
-          className="mt-10"
+          className="mt-10 scroll-mt-20"
         >
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-xl font-bold text-[#1C1917] sm:text-2xl">
