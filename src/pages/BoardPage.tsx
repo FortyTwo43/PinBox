@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import type { Category, Item } from '../types/database'
 import { sortItems } from '../utils/items'
+import { applyCategoryRealtimeEvent, applyItemRealtimeEvent } from '../utils/realtime'
 
 export function BoardPage() {
   const { user, signOut } = useAuth()
@@ -20,6 +21,7 @@ export function BoardPage() {
   const [error, setError] = useState<string | null>(null)
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const [showNewCategory, setShowNewCategory] = useState(false)
+  const [realtimeConnected, setRealtimeConnected] = useState(false)
 
   const loadBoard = useCallback(async () => {
     if (!user) return
@@ -71,6 +73,64 @@ export function BoardPage() {
   useEffect(() => {
     void loadBoard()
   }, [loadBoard])
+
+  // Suscripción en tiempo real a cambios en categories e items
+  useEffect(() => {
+    if (!user) return
+
+    const channel = supabase
+      .channel(`pinbox-board-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'categories',
+        },
+        (payload) => {
+          const eventType = payload.eventType as 'INSERT' | 'UPDATE' | 'DELETE'
+          const newRow = (payload.new ?? null) as Partial<Category> | null
+          const oldRow = (payload.old ?? null) as Partial<Category> | null
+
+          if (newRow?.user_id && newRow.user_id !== user.id) return
+
+          setCategories((prev) =>
+            applyCategoryRealtimeEvent(prev, { eventType, newRow, oldRow }),
+          )
+
+          if (eventType === 'DELETE' && oldRow?.id) {
+            const deletedCategoryId = oldRow.id
+            setItems((prev) => prev.filter((item) => item.category_id !== deletedCategoryId))
+            setSelectedCategoryId((prev) => (prev === deletedCategoryId ? null : prev))
+          }
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'items',
+        },
+        (payload) => {
+          const eventType = payload.eventType as 'INSERT' | 'UPDATE' | 'DELETE'
+          const newRow = (payload.new ?? null) as Partial<Item> | null
+          const oldRow = (payload.old ?? null) as Partial<Item> | null
+
+          if (newRow?.user_id && newRow.user_id !== user.id) return
+
+          setItems((prev) => applyItemRealtimeEvent(prev, { eventType, newRow, oldRow }))
+        },
+      )
+      .subscribe((status) => {
+        setRealtimeConnected(status === 'SUBSCRIBED')
+      })
+
+    return () => {
+      setRealtimeConnected(false)
+      void supabase.removeChannel(channel)
+    }
+  }, [user])
 
   const itemsByCategory = useMemo(() => {
     const map = new Map<string, Item[]>()
@@ -200,6 +260,15 @@ export function BoardPage() {
           <BrandMark size="sm" />
 
           <div className="flex items-center gap-3">
+            {realtimeConnected && (
+              <span
+                title="Sincronización en tiempo real activa"
+                className="hidden items-center gap-1.5 rounded-full border border-[#E4E4DE] bg-white px-2.5 py-1 font-mono-data text-[11px] font-medium text-[#2f855a] md:inline-flex"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#2f855a]" aria-hidden="true" />
+                En vivo
+              </span>
+            )}
             <span className="hidden font-mono-data text-xs text-[#52525B] sm:inline">
               {user?.email}
             </span>
