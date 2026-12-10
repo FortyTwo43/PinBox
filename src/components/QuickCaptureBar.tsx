@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Check, Loader2, Plus } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Check, ChevronDown, Loader2, Plus } from 'lucide-react'
 import type { Category } from '../types/database'
 
 interface QuickCaptureBarProps {
@@ -10,8 +10,11 @@ interface QuickCaptureBarProps {
 export function QuickCaptureBar({ categories, onSave }: QuickCaptureBarProps) {
   const [content, setContent] = useState('')
   const [selectedCategoryId, setSelectedCategoryId] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
+
+  const dropdownRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (categories.length === 0) {
@@ -25,7 +28,46 @@ export function QuickCaptureBar({ categories, onSave }: QuickCaptureBarProps) {
     }
   }, [categories, selectedCategoryId])
 
+  useEffect(() => {
+    if (!menuOpen) return
+
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+
+    function handleEscape(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    window.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [menuOpen])
+
   const activeCategory = categories.find((c) => c.id === selectedCategoryId)
+
+  function handleTriggerKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
+    if (categories.length === 0) return
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (!menuOpen) {
+        setMenuOpen(true)
+        return
+      }
+      const currentIndex = categories.findIndex((c) => c.id === selectedCategoryId)
+      const delta = e.key === 'ArrowDown' ? 1 : -1
+      const nextIndex = (currentIndex + delta + categories.length) % categories.length
+      setSelectedCategoryId(categories[nextIndex].id)
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -64,25 +106,76 @@ export function QuickCaptureBar({ categories, onSave }: QuickCaptureBarProps) {
           />
 
           <div className="flex items-center gap-2 border-t border-[#EFEFEA] pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-2">
-            <div className="relative flex min-w-[140px] flex-1 items-center sm:flex-initial">
-              <span
-                className="pointer-events-none absolute left-2.5 h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: activeCategory?.color ?? '#3b82f6' }}
-                aria-hidden="true"
-              />
-              <select
-                value={selectedCategoryId}
-                onChange={(e) => setSelectedCategoryId(e.target.value)}
-                aria-label="Seleccionar categoría"
+            {/* Selector de categoría personalizado estilo papelería */}
+            <div ref={dropdownRef} className="relative min-w-[160px] flex-1 sm:flex-initial">
+              <button
+                type="button"
                 disabled={categories.length === 0}
-                className="w-full cursor-pointer appearance-none rounded-lg border border-[#E4E4DE] bg-[#FAFAF8] py-2 pr-7 pl-7 text-xs font-semibold text-[#18181B] transition-colors hover:border-[#C7C7BE] focus:border-[#3b82f6] focus:bg-white disabled:opacity-50"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                onKeyDown={handleTriggerKeyDown}
+                aria-haspopup="listbox"
+                aria-expanded={menuOpen}
+                aria-label="Seleccionar categoría"
+                className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg border px-3 py-2 text-xs font-semibold text-[#18181B] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  menuOpen
+                    ? 'border-[#18181B] bg-white shadow-2xs'
+                    : 'border-[#E4E4DE] bg-[#FAFAF8] hover:border-[#C7C7BE] hover:bg-white'
+                }`}
               >
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+                    style={{ backgroundColor: activeCategory?.color ?? '#3b82f6' }}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{activeCategory?.name ?? 'Sin categoría'}</span>
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-150 ${
+                    menuOpen ? 'rotate-180 text-[#18181B]' : ''
+                  }`}
+                />
+              </button>
+
+              {menuOpen && categories.length > 0 && (
+                <ul
+                  role="listbox"
+                  aria-label="Categorías disponibles"
+                  className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-[#DDDCD4] bg-white p-1.5 shadow-lg sm:left-auto sm:min-w-[210px]"
+                >
+                  {categories.map((cat) => {
+                    const isSelected = cat.id === selectedCategoryId
+                    return (
+                      <li key={cat.id} role="option" aria-selected={isSelected}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCategoryId(cat.id)
+                            setMenuOpen(false)
+                          }}
+                          className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                            isSelected
+                              ? 'bg-[#F4F4F0] font-semibold text-[#18181B]'
+                              : 'font-medium text-[#3F3F46] hover:bg-[#FAFAF8] hover:text-[#18181B]'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+                              style={{ backgroundColor: cat.color }}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{cat.name}</span>
+                          </span>
+                          {isSelected && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-[#18181B]" />
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
             </div>
 
             <button
