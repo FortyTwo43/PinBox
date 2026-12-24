@@ -23,7 +23,6 @@ export function BoardPage() {
   const [error, setError] = useState<string | null>(null)
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const [showNewCategory, setShowNewCategory] = useState(false)
-  const [realtimeConnected, setRealtimeConnected] = useState(false)
   const [quickCapturePastedFile, setQuickCapturePastedFile] = useState<File | null>(null)
   const [drawerPastedFile, setDrawerPastedFile] = useState<File | null>(null)
 
@@ -139,12 +138,9 @@ export function BoardPage() {
           setItems((prev) => applyItemRealtimeEvent(prev, { eventType, newRow, oldRow }))
         },
       )
-      .subscribe((status) => {
-        setRealtimeConnected(status === 'SUBSCRIBED')
-      })
+      .subscribe()
 
     return () => {
-      setRealtimeConnected(false)
       void supabase.removeChannel(channel)
     }
   }, [user])
@@ -317,15 +313,6 @@ export function BoardPage() {
           <BrandMark size="sm" />
 
           <div className="flex items-center gap-3">
-            {realtimeConnected && (
-              <span
-                title="Sincronización en tiempo real activa"
-                className="hidden items-center gap-1.5 rounded-full border border-[#C6B89E] bg-[#FFFDF7] px-2.5 py-1 font-mono-data text-[11px] font-medium text-[#166534] md:inline-flex"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
-                En vivo
-              </span>
-            )}
             <span className="hidden font-mono-data text-xs text-[#44403C] sm:inline">
               {user?.email}
             </span>
