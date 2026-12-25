@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { DEFAULT_CATEGORY_COLOR } from '../constants/colors'
+import { isSameSession } from '../utils/authSession'
 
 interface AuthResult {
   error: string | null
@@ -46,17 +47,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
 
+    function applySession(nextSession: Session | null) {
+      setSession((prev) => (isSameSession(prev, nextSession) ? prev : nextSession))
+      setLoading(false)
+    }
+
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return
-      setSession(data.session)
-      setLoading(false)
+      applySession(data.session)
     })
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      setLoading(false)
+      applySession(nextSession)
     })
 
     return () => {

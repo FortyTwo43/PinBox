@@ -16,6 +16,7 @@ import { applyCategoryRealtimeEvent, applyItemRealtimeEvent } from '../utils/rea
 
 export function BoardPage() {
   const { user, signOut } = useAuth()
+  const userId = user?.id ?? null
 
   const [categories, setCategories] = useState<Category[]>([])
   const [items, setItems] = useState<Item[]>([])
@@ -27,7 +28,7 @@ export function BoardPage() {
   const [drawerPastedFile, setDrawerPastedFile] = useState<File | null>(null)
 
   const loadBoard = useCallback(async () => {
-    if (!user) return
+    if (!userId) return
     setLoading(true)
     setError(null)
 
@@ -52,7 +53,7 @@ export function BoardPage() {
       const { data: createdGeneral } = await supabase
         .from('categories')
         .insert({
-          user_id: user.id,
+          user_id: userId,
           name: 'General',
           color: DEFAULT_CATEGORY_COLOR,
         })
@@ -67,7 +68,7 @@ export function BoardPage() {
     setCategories(loadedCategories)
     setItems(sortItems(itemRes.data ?? []))
     setLoading(false)
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
     void loadBoard()
@@ -92,10 +93,10 @@ export function BoardPage() {
   }, [selectedCategoryId, showNewCategory])
 
   useEffect(() => {
-    if (!user) return
+    if (!userId) return
 
     const channel = supabase
-      .channel(`pinbox-board-${user.id}`)
+      .channel(`pinbox-board-${userId}`)
       .on(
         'postgres_changes',
         {
@@ -108,7 +109,7 @@ export function BoardPage() {
           const newRow = (payload.new ?? null) as Partial<Category> | null
           const oldRow = (payload.old ?? null) as Partial<Category> | null
 
-          if (newRow?.user_id && newRow.user_id !== user.id) return
+          if (newRow?.user_id && newRow.user_id !== userId) return
 
           setCategories((prev) =>
             applyCategoryRealtimeEvent(prev, { eventType, newRow, oldRow }),
@@ -133,7 +134,7 @@ export function BoardPage() {
           const newRow = (payload.new ?? null) as Partial<Item> | null
           const oldRow = (payload.old ?? null) as Partial<Item> | null
 
-          if (newRow?.user_id && newRow.user_id !== user.id) return
+          if (newRow?.user_id && newRow.user_id !== userId) return
 
           setItems((prev) => applyItemRealtimeEvent(prev, { eventType, newRow, oldRow }))
         },
@@ -143,7 +144,7 @@ export function BoardPage() {
     return () => {
       void supabase.removeChannel(channel)
     }
-  }, [user])
+  }, [userId])
 
   const itemsByCategory = useMemo(() => {
     const map = new Map<string, Item[]>()
