@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertCircle, LogOut, Plus } from 'lucide-react'
+import { AlertCircle, LogOut, Plus, Send } from 'lucide-react'
 import { BrandMark } from '../components/BrandMark'
 import { CategoryDrawer } from '../components/CategoryDrawer'
 import { NewCategoryModal } from '../components/NewCategoryModal'
 import { QuickCaptureBar } from '../components/QuickCaptureBar'
 import { StickyCategoryCard } from '../components/StickyCategoryCard'
+import { TelegramConnectModal } from '../components/TelegramConnectModal'
 import { DEFAULT_CATEGORY_COLOR } from '../constants/colors'
 import { useAuth } from '../context/AuthContext'
 import { removeNoteImages, uploadNoteImage } from '../lib/storage'
@@ -24,6 +25,7 @@ export function BoardPage() {
   const [error, setError] = useState<string | null>(null)
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const [showNewCategory, setShowNewCategory] = useState(false)
+  const [showTelegramModal, setShowTelegramModal] = useState(false)
   const [quickCapturePastedFile, setQuickCapturePastedFile] = useState<File | null>(null)
   const [drawerPastedFile, setDrawerPastedFile] = useState<File | null>(null)
 
@@ -76,7 +78,7 @@ export function BoardPage() {
 
   useEffect(() => {
     function handleWindowPaste(event: globalThis.ClipboardEvent) {
-      if (showNewCategory) return
+      if (showNewCategory || showTelegramModal) return
       const file = extractImageFromClipboard(event.clipboardData)
       if (!file) return
 
@@ -90,7 +92,7 @@ export function BoardPage() {
 
     window.addEventListener('paste', handleWindowPaste)
     return () => window.removeEventListener('paste', handleWindowPaste)
-  }, [selectedCategoryId, showNewCategory])
+  }, [selectedCategoryId, showNewCategory, showTelegramModal])
 
   useEffect(() => {
     if (!userId) return
@@ -314,6 +316,14 @@ export function BoardPage() {
           <BrandMark size="sm" />
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowTelegramModal(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBBFA8] bg-[#FFFDF7] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition-colors hover:border-[#2563EB] hover:bg-white hover:text-[#2563EB]"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Telegram
+            </button>
             <span className="hidden font-mono-data text-xs text-[#44403C] sm:inline">
               {user?.email}
             </span>
@@ -431,6 +441,14 @@ export function BoardPage() {
         open={showNewCategory}
         onClose={() => setShowNewCategory(false)}
         onCreate={handleCreateCategory}
+      />
+
+      {/* Modal de vinculación con Telegram */}
+      <TelegramConnectModal
+        open={showTelegramModal}
+        userId={userId}
+        categories={categories}
+        onClose={() => setShowTelegramModal(false)}
       />
     </div>
   )
