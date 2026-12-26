@@ -10,6 +10,8 @@ import { ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
 import type { Category, Item } from '../types/database'
 import { extractImageFromClipboard, formatBytes, validateImageFile } from '../utils/images'
 import { getPaperPalette } from '../utils/paperTheme'
+import { normalizeMultilineNote } from '../utils/textarea'
+import { AutoGrowTextarea } from './AutoGrowTextarea'
 import { ItemRow } from './ItemRow'
 import { Pushpin } from './Pushpin'
 
@@ -49,7 +51,7 @@ export function CategoryDrawer({
   const [deletingCategory, setDeletingCategory] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const textInputRef = useRef<HTMLInputElement>(null)
+  const textInputRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     setContent('')
@@ -114,15 +116,15 @@ export function CategoryDrawer({
     e.target.value = ''
   }
 
-  const canSubmit = Boolean((content.trim() || attachedImage) && !adding)
+  const normalizedContent = normalizeMultilineNote(content)
+  const canSubmit = Boolean((normalizedContent || attachedImage) && !adding)
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
+  async function submitItem() {
     if (!category || !canSubmit) return
 
     setAdding(true)
     setImageError(null)
-    const errMsg = await onAddItem(category.id, content.trim(), attachedImage)
+    const errMsg = await onAddItem(category.id, normalizedContent, attachedImage)
     setAdding(false)
 
     if (errMsg) {
@@ -132,6 +134,11 @@ export function CategoryDrawer({
 
     setContent('')
     setAttachedImage(null)
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    await submitItem()
   }
 
   async function handleConfirmDeleteCategory() {
@@ -238,25 +245,29 @@ export function CategoryDrawer({
           </div>
         )}
 
-        {/* Barra de entrada directa con soporte de Ctrl+V y archivo */}
-        <form
-          onSubmit={handleSubmit}
-          onPaste={handlePaste}
-          className="border-b border-[#E2D8C7] bg-[#FFFDF8] px-5 py-3.5"
-        >
-          <div className="flex items-center gap-2">
-            <input
+        {/* Barra de entrada directa con soporte de Ctrl+V y archivo (se superpone al crecer sin mover la lista) */}
+        <div className="relative z-20 h-[67px] shrink-0">
+          <form
+            onSubmit={handleSubmit}
+            onPaste={handlePaste}
+            className="absolute inset-x-0 top-0 border-b border-[#E2D8C7] bg-[#FFFDF8] px-5 py-3.5 shadow-[0_10px_22px_-16px_rgba(42,31,19,0.28)]"
+          >
+          <div className="flex items-start gap-2">
+            <AutoGrowTextarea
               ref={textInputRef}
-              type="text"
               value={content}
+              maxRows={8}
               onChange={(e) => setContent(e.target.value)}
+              onSubmitRequest={() => {
+                void submitItem()
+              }}
               placeholder={
                 attachedImage
                   ? 'Comentario opcional o pulsa Enter...'
-                  : `Agregar a ${category.name} o pegar imagen (Ctrl+V)...`
+                  : `Agregar a ${category.name} (Shift+Enter nueva línea) o pegar imagen...`
               }
               aria-label={`Agregar directamente a ${category.name}`}
-              className="min-w-0 flex-1 rounded-lg border border-[#D4C7B0] bg-[#FAF6EE] px-3.5 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] transition-colors focus:border-[#1C1917] focus:bg-white"
+              className="min-w-0 flex-1 rounded-lg border border-[#D4C7B0] bg-[#FAF6EE] px-3.5 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] transition-colors focus:border-[#1C1917] focus:bg-white focus:outline-none"
             />
 
             <input
@@ -320,7 +331,8 @@ export function CategoryDrawer({
               {imageError}
             </p>
           )}
-        </form>
+          </form>
+        </div>
 
         {/* Cuerpo de hoja rayada de bloc con la lista de elementos */}
         <div className="paper-pad-lines flex-1 overflow-y-auto px-5 py-4">

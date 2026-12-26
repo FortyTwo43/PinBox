@@ -12,6 +12,8 @@ import { Check, ChevronDown, ImagePlus, Loader2, Plus, X } from 'lucide-react'
 import type { Category } from '../types/database'
 import { extractImageFromClipboard, formatBytes, validateImageFile } from '../utils/images'
 import { getPaperPalette } from '../utils/paperTheme'
+import { normalizeMultilineNote } from '../utils/textarea'
+import { AutoGrowTextarea } from './AutoGrowTextarea'
 
 interface QuickCaptureBarProps {
   categories: Category[]
@@ -38,7 +40,7 @@ export function QuickCaptureBar({
 
   const dropdownRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const textInputRef = useRef<HTMLInputElement>(null)
+  const textInputRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     if (categories.length === 0) {
@@ -155,15 +157,15 @@ export function QuickCaptureBar({
     }
   }
 
-  const canSubmit = Boolean((content.trim() || attachedImage) && selectedCategoryId && !saving)
+  const normalizedContent = normalizeMultilineNote(content)
+  const canSubmit = Boolean((normalizedContent || attachedImage) && selectedCategoryId && !saving)
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
+  async function submitNote() {
     if (!canSubmit) return
 
     setSaving(true)
     setImageError(null)
-    const errMsg = await onSave(content.trim(), selectedCategoryId, attachedImage)
+    const errMsg = await onSave(normalizedContent, selectedCategoryId, attachedImage)
     setSaving(false)
 
     if (errMsg) {
@@ -178,33 +180,42 @@ export function QuickCaptureBar({
     window.setTimeout(() => setSavedNotice(null), 2200)
   }
 
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    await submitNote()
+  }
+
   return (
     <section
       aria-label="Captura rápida"
-      className="sticky top-16 z-20 border-b border-[#CFC2AA] bg-[#E6DAC6]/90 py-3.5 backdrop-blur-xs"
+      className="sticky top-16 z-30 h-[140px] sm:h-[84px]"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <form
-          onSubmit={handleSubmit}
-          onPaste={handlePaste}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={`rounded-xl border bg-[#FFFDF7] p-2 shadow-[0_6px_18px_-10px_rgba(42,31,19,0.28)] transition-colors ${
-            isDragging ? 'border-[#C2410C] ring-2 ring-[#C2410C]/20' : 'border-[#D4C7B0]'
-          }`}
-        >
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              <input
+      <div className="absolute inset-x-0 top-0 border-b border-[#CFC2AA] bg-[#E6DAC6]/95 py-3.5 shadow-[0_10px_24px_-16px_rgba(42,31,19,0.3)] backdrop-blur-xs">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <form
+            onSubmit={handleSubmit}
+            onPaste={handlePaste}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`rounded-xl border bg-[#FFFDF7] p-2 shadow-[0_6px_18px_-10px_rgba(42,31,19,0.28)] transition-colors ${
+              isDragging ? 'border-[#C2410C] ring-2 ring-[#C2410C]/20' : 'border-[#D4C7B0]'
+            }`}
+          >
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start">
+            <div className="flex min-w-0 flex-1 items-start gap-1.5">
+              <AutoGrowTextarea
                 ref={textInputRef}
-                type="text"
                 value={content}
+                maxRows={8}
                 onChange={(e) => setContent(e.target.value)}
+                onSubmitRequest={() => {
+                  void submitNote()
+                }}
                 placeholder={
                   attachedImage
                     ? 'Agrega un comentario opcional o pulsa Enter para guardar...'
-                    : 'Suelta un link, dato, nota o pega una imagen (Ctrl+V)...'
+                    : 'Suelta un link, dato, nota (Shift+Enter nueva línea) o pega una imagen (Ctrl+V)...'
                 }
                 aria-label="Suelta un link, dato, nota o pega una imagen"
                 className="min-w-0 flex-1 rounded-lg bg-transparent px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:outline-none"
@@ -359,15 +370,16 @@ export function QuickCaptureBar({
           </p>
         )}
 
-        {savedNotice && (
-          <p
-            role="status"
-            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534]"
-          >
-            <Check className="h-3.5 w-3.5" />
-            {savedNotice}
-          </p>
-        )}
+          {savedNotice && (
+            <p
+              role="status"
+              className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534]"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {savedNotice}
+            </p>
+          )}
+        </div>
       </div>
     </section>
   )

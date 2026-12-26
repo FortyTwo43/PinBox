@@ -2,6 +2,7 @@ import { type CSSProperties } from 'react'
 import { Image as ImageIcon, Pin } from 'lucide-react'
 import type { Category, Item } from '../types/database'
 import { getNoteTiltDeg, getPaperPalette } from '../utils/paperTheme'
+import { getFirstPreviewLine } from '../utils/textarea'
 import { Pushpin } from './Pushpin'
 
 interface StickyCategoryCardProps {
@@ -76,7 +77,7 @@ export function StickyCategoryCard({
             <div className="mt-3 space-y-2">
               {previewItems.length > 0 ? (
                 previewItems.map((item) => {
-                  const text = item.content.trim()
+                  const text = getFirstPreviewLine(item.content)
                   return (
                     <p
                       key={item.id}
