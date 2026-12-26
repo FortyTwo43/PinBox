@@ -88,4 +88,90 @@ describe('TelegramAdapter', () => {
       is_persistent: true,
     })
   })
+
+  it('sends single image via sendPhoto and multiple images via sendMediaGroup', async () => {
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = []
+    const mockFetch: typeof fetch = async (input, init) => {
+      calls.push({
+        url: String(input),
+        body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>,
+      })
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }
+
+    const customAdapter = new TelegramAdapter({
+      botToken: 'test-token',
+      fetchFn: mockFetch,
+    })
+
+    await customAdapter.sendMessage('12345', {
+      text: '📌 General (1)\n\n1. 🖼️ [Imagen guardada]',
+      images: [{ url: 'https://signed.example.com/a.jpg', caption: '1. 📌 General' }],
+    })
+
+    expect(calls).toHaveLength(2)
+    expect(calls[0].url).toContain('/sendMessage')
+    expect(calls[1].url).toContain('/sendPhoto')
+    expect(calls[1].body).toEqual({
+      chat_id: '12345',
+      photo: 'https://signed.example.com/a.jpg',
+      caption: '1. 📌 General',
+    })
+
+    calls.length = 0
+
+    await customAdapter.sendMessage('12345', {
+      text: '📌 General (2)',
+      images: [
+        { url: 'https://signed.example.com/a.jpg', caption: '1. Foto A' },
+        { url: 'https://signed.example.com/b.png', caption: '2. Foto B' },
+      ],
+    })
+
+    expect(calls).toHaveLength(2)
+    expect(calls[0].url).toContain('/sendMessage')
+    expect(calls[1].url).toContain('/sendMediaGroup')
+    expect(calls[1].body).toEqual({
+      chat_id: '12345',
+      media: [
+        { type: 'photo', media: 'https://signed.example.com/a.jpg', caption: '1. Foto A' },
+        { type: 'photo', media: 'https://signed.example.com/b.png', caption: '2. Foto B' },
+      ],
+    })
+  })
+
+  it('falls back to sendPhoto and sendDocument when sendMediaGroup or sendPhoto fails', async () => {
+    const calledEndpoints: string[] = []
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input)
+      const endpoint = url.split('/').pop() ?? ''
+      calledEndpoints.push(endpoint)
+      if (endpoint === 'sendMediaGroup' || endpoint === 'sendPhoto') {
+        return new Response('Bad Request', { status: 400 })
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }
+
+    const customAdapter = new TelegramAdapter({
+      botToken: 'test-token',
+      fetchFn: mockFetch,
+    })
+
+    await customAdapter.sendMessage('12345', {
+      text: '📌 General (2)',
+      images: [
+        { url: 'https://signed.example.com/a.gif', caption: '1. Gif' },
+        { url: 'https://signed.example.com/b.webp', caption: '2. Webp' },
+      ],
+    })
+
+    expect(calledEndpoints).toEqual([
+      'sendMessage',
+      'sendMediaGroup',
+      'sendPhoto',
+      'sendDocument',
+      'sendPhoto',
+      'sendDocument',
+    ])
+  })
 })

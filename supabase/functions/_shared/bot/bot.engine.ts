@@ -4,7 +4,7 @@ import type { CommandRegistry } from './commands/command.registry.ts'
 import { createDefaultCommandRegistry } from './commands/index.ts'
 import {
   buildCategoryInlineRows,
-  formatCategoryItemsMessage,
+  buildCategoryViewMessage,
   UNLINKED_HELP_MESSAGE,
 } from './commands/helpers.ts'
 import {
@@ -103,7 +103,7 @@ const callbackActionStage: PipelineStage = {
       }
       const items = await ctx.repo.listItems(conn.userId, target.id, 20)
       return {
-        ...formatCategoryItemsMessage(target, items, categories),
+        ...(await buildCategoryViewMessage(ctx.repo, target, items, categories)),
         actionToast: target.name,
       }
     }

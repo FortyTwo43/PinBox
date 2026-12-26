@@ -31,8 +31,14 @@ export interface ActionButton {
   data: string
 }
 
+export interface OutgoingImage {
+  url: string
+  caption?: string
+}
+
 export interface OutgoingMessage {
   text: string
+  images?: OutgoingImage[]
   inlineActions?: ActionButton[][]
   /** Optional persistent quick-select menu (Telegram ReplyKeyboard; WhatsApp ignores or falls back to inline list) */
   persistentMenu?: string[][]
@@ -115,6 +121,11 @@ export interface BotRepository {
     bytes: Uint8Array
     mimeType: string
   }): Promise<{ path: string | null; error: string | null }>
+
+  createSignedImageUrls(
+    paths: string[],
+    expiresInSeconds?: number,
+  ): Promise<Map<string, string>>
 
   createPendingCapture(params: {
     connectionId: string

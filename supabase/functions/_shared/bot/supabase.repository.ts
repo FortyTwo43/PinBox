@@ -259,6 +259,35 @@ export class SupabaseBotRepository implements BotRepository {
     return { path: storagePath, error: null }
   }
 
+  async createSignedImageUrls(
+    paths: string[],
+    expiresInSeconds = 300,
+  ): Promise<Map<string, string>> {
+    const result = new Map<string, string>()
+    const uniquePaths = Array.from(new Set(paths.filter((p) => Boolean(p))))
+    if (uniquePaths.length === 0) return result
+
+    const { data, error } = await this.supabase.storage
+      .from(PINBOX_IMAGES_BUCKET)
+      .createSignedUrls(uniquePaths, expiresInSeconds)
+
+    if (error || !Array.isArray(data)) {
+      return result
+    }
+
+    for (const entry of data as Array<{
+      path?: string | null
+      signedUrl?: string | null
+      error?: string | null
+    }>) {
+      if (entry.path && entry.signedUrl && !entry.error) {
+        result.set(entry.path, entry.signedUrl)
+      }
+    }
+
+    return result
+  }
+
   async createPendingCapture(params: {
     connectionId: string
     content: string

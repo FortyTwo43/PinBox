@@ -1,7 +1,7 @@
 import { findCategoryByQuery } from '../parsers.ts'
 import type { OutgoingMessage } from '../types.ts'
 import type { BotCommand, BotContext } from './command.interface.ts'
-import { buildCategoryInlineRows, formatCategoryItemsMessage } from './helpers.ts'
+import { buildCategoryInlineRows, buildCategoryViewMessage } from './helpers.ts'
 
 export class ViewCommand implements BotCommand {
   readonly name = 'ver'
@@ -32,6 +32,6 @@ export class ViewCommand implements BotCommand {
     }
 
     const items = await ctx.repo.listItems(conn.userId, target.id, 20)
-    return formatCategoryItemsMessage(target, items, categories)
+    return buildCategoryViewMessage(ctx.repo, target, items, categories)
   }
 }

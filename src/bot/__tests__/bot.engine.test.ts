@@ -121,6 +121,14 @@ class InMemoryBotRepository implements BotRepository {
     return { path: `${params.userId}/img-${this.seq++}.jpg`, error: null }
   }
 
+  async createSignedImageUrls(paths: string[]) {
+    const map = new Map<string, string>()
+    for (const p of paths) {
+      map.set(p, `https://signed.example.com/${p}`)
+    }
+    return map
+  }
+
   async createPendingCapture(params: {
     connectionId: string
     content: string
@@ -290,5 +298,71 @@ describe('BotEngine end-to-end flows', () => {
     const newCatReply = await engine.handleEvent(makeTextEvent('/nueva Trabajo'), mockAdapter)
     expect(newCatReply?.text).toContain('Trabajo')
     expect(repo.categories).toHaveLength(2)
+  })
+
+  it('includes signed image URLs with captions when running /ver or view callback', async () => {
+    const repo = new InMemoryBotRepository()
+    const catGeneral = await repo.createCategory('user-1', 'General')
+    repo.connections.push({
+      id: 'conn-1',
+      userId: 'user-1',
+      provider: 'telegram',
+      externalChatId: 'chat-1',
+      externalUsername: 'alice',
+      activeCategoryId: catGeneral.id,
+    })
+
+    await repo.createItem({
+      userId: 'user-1',
+      categoryId: catGeneral.id,
+      content: 'Solo texto',
+    })
+    await repo.createItem({
+      userId: 'user-1',
+      categoryId: catGeneral.id,
+      content: '',
+      imagePath: 'user-1/foto-1.jpg',
+    })
+    await repo.createItem({
+      userId: 'user-1',
+      categoryId: catGeneral.id,
+      content: 'Recibo de luz',
+      imagePath: 'user-1/foto-2.png',
+    })
+
+    const engine = new BotEngine(repo)
+    const reply = await engine.handleEvent(makeTextEvent('/ver'), mockAdapter)
+
+    expect(reply?.text).toContain('1. Solo texto')
+    expect(reply?.text).toContain('2. 🖼️ [Imagen guardada]')
+    expect(reply?.text).toContain('3. 🖼️ Recibo de luz')
+    expect(reply?.images).toEqual([
+      {
+        url: 'https://signed.example.com/user-1/foto-1.jpg',
+        caption: '2. 📌 General',
+      },
+      {
+        url: 'https://signed.example.com/user-1/foto-2.png',
+        caption: '3. Recibo de luz',
+      },
+    ])
+
+    // Inline "view:<categoryId>" callback also includes images
+    const cbReply = await engine.handleEvent(
+      {
+        provider: 'telegram',
+        externalChatId: 'chat-1',
+        externalUserId: 'tg-1',
+        kind: 'action',
+        action: {
+          raw: `view:${catGeneral.id}`,
+          type: 'view',
+          args: [catGeneral.id],
+          callbackId: 'cb-view',
+        },
+      },
+      mockAdapter,
+    )
+    expect(cbReply?.images).toHaveLength(2)
   })
 })

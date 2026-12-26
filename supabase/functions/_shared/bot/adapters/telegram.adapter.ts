@@ -1,5 +1,5 @@
 import { parseActionData } from '../parsers.ts'
-import type { IncomingEvent, OutgoingMessage } from '../types.ts'
+import type { IncomingEvent, OutgoingImage, OutgoingMessage } from '../types.ts'
 import type { DownloadedMedia, MessagingAdapter } from './messaging-adapter.ts'
 
 interface TelegramPhotoSize {
@@ -202,6 +202,76 @@ export class TelegramAdapter implements MessagingAdapter {
     if (!res.ok) {
       const errorText = await res.text().catch(() => '')
       throw new Error(`Telegram sendMessage failed (${res.status}): ${errorText}`)
+    }
+
+    if (message.images && message.images.length > 0) {
+      await this.sendImages(chatId, message.images)
+    }
+  }
+
+  private async sendImages(chatId: string, images: OutgoingImage[]): Promise<void> {
+    const MAX_GROUP_SIZE = 10
+
+    for (let i = 0; i < images.length; i += MAX_GROUP_SIZE) {
+      const chunk = images.slice(i, i + MAX_GROUP_SIZE)
+
+      if (chunk.length === 1) {
+        await this.sendSinglePhoto(chatId, chunk[0])
+        continue
+      }
+
+      const groupUrl = `https://api.telegram.org/bot${this.botToken}/sendMediaGroup`
+      const groupRes = await this.fetchFn(groupUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          media: chunk.map((img) => ({
+            type: 'photo',
+            media: img.url,
+            ...(img.caption ? { caption: img.caption } : {}),
+          })),
+        }),
+      })
+
+      if (!groupRes.ok) {
+        // Fallback: send each image individually so one unsupported/broken file does not block the rest
+        for (const img of chunk) {
+          await this.sendSinglePhoto(chatId, img)
+        }
+      }
+    }
+  }
+
+  private async sendSinglePhoto(chatId: string, image: OutgoingImage): Promise<void> {
+    const photoUrl = `https://api.telegram.org/bot${this.botToken}/sendPhoto`
+    const photoRes = await this.fetchFn(photoUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        photo: image.url,
+        ...(image.caption ? { caption: image.caption } : {}),
+      }),
+    })
+
+    if (photoRes.ok) return
+
+    // Fallback for formats Telegram sendPhoto may reject (e.g. animated GIF or unusual WebP)
+    const docUrl = `https://api.telegram.org/bot${this.botToken}/sendDocument`
+    const docRes = await this.fetchFn(docUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        document: image.url,
+        ...(image.caption ? { caption: image.caption } : {}),
+      }),
+    })
+
+    if (!docRes.ok) {
+      const errorText = await docRes.text().catch(() => '')
+      console.error(`[TelegramAdapter] failed to send image (${docRes.status}): ${errorText}`)
     }
   }
 

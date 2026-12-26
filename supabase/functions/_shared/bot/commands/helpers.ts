@@ -1,5 +1,19 @@
-import type { ActionButton, BotCategory, BotItem, OutgoingMessage } from '../types.ts'
+import type {
+  ActionButton,
+  BotCategory,
+  BotItem,
+  BotRepository,
+  OutgoingImage,
+  OutgoingMessage,
+} from '../types.ts'
 import { buildPersistentMenu } from '../parsers.ts'
+
+const MAX_CAPTION_LENGTH = 1024
+
+function truncateCaption(text: string): string {
+  if (text.length <= MAX_CAPTION_LENGTH) return text
+  return `${text.slice(0, MAX_CAPTION_LENGTH - 1)}…`
+}
 
 export function buildCategoryInlineRows(
   categories: BotCategory[],
@@ -22,6 +36,7 @@ export function formatCategoryItemsMessage(
   category: BotCategory,
   items: BotItem[],
   categories: BotCategory[],
+  signedImageUrls?: Map<string, string>,
 ): OutgoingMessage {
   if (items.length === 0) {
     return {
@@ -30,10 +45,25 @@ export function formatCategoryItemsMessage(
     }
   }
 
+  const images: OutgoingImage[] = []
+
   const lines = items.map((item, idx) => {
     const pinPrefix = item.isPinned ? '📍 ' : ''
     const hasImage = Boolean(item.imagePath)
     const cleanContent = item.content.trim()
+
+    if (hasImage && item.imagePath && signedImageUrls) {
+      const signedUrl = signedImageUrls.get(item.imagePath)
+      if (signedUrl) {
+        const rawCaption = cleanContent
+          ? `${idx + 1}. ${pinPrefix}${cleanContent}`
+          : `${idx + 1}. ${pinPrefix}📌 ${category.name}`
+        images.push({
+          url: signedUrl,
+          caption: truncateCaption(rawCaption),
+        })
+      }
+    }
 
     if (hasImage && cleanContent) {
       return `${idx + 1}. ${pinPrefix}🖼️ ${cleanContent}`
@@ -46,8 +76,25 @@ export function formatCategoryItemsMessage(
 
   return {
     text: `📌 ${category.name} (${items.length})\n\n${lines.join('\n')}`,
+    ...(images.length > 0 ? { images } : {}),
     persistentMenu: buildPersistentMenu(categories),
   }
+}
+
+export async function buildCategoryViewMessage(
+  repo: BotRepository,
+  category: BotCategory,
+  items: BotItem[],
+  categories: BotCategory[],
+): Promise<OutgoingMessage> {
+  const imagePaths = items
+    .map((item) => item.imagePath)
+    .filter((path): path is string => Boolean(path))
+
+  const signedUrls =
+    imagePaths.length > 0 ? await repo.createSignedImageUrls(imagePaths) : undefined
+
+  return formatCategoryItemsMessage(category, items, categories, signedUrls)
 }
 
 export const UNLINKED_HELP_MESSAGE =
