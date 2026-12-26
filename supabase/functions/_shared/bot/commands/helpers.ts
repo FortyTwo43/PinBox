@@ -3,17 +3,12 @@ import type {
   BotCategory,
   BotItem,
   BotRepository,
-  OutgoingImage,
   OutgoingMessage,
+  OutgoingMessageItem,
 } from '../types.ts'
 import { buildPersistentMenu } from '../parsers.ts'
 
-const MAX_CAPTION_LENGTH = 1024
-
-function truncateCaption(text: string): string {
-  if (text.length <= MAX_CAPTION_LENGTH) return text
-  return `${text.slice(0, MAX_CAPTION_LENGTH - 1)}…`
-}
+export const VIEW_PAGE_SIZE = 5
 
 export function buildCategoryInlineRows(
   categories: BotCategory[],
@@ -32,69 +27,128 @@ export function buildCategoryInlineRows(
   return rows
 }
 
-export function formatCategoryItemsMessage(
-  category: BotCategory,
-  items: BotItem[],
-  categories: BotCategory[],
-  signedImageUrls?: Map<string, string>,
-): OutgoingMessage {
-  if (items.length === 0) {
+export function formatCategoryPageMessage(params: {
+  category: BotCategory
+  items: BotItem[]
+  totalCount: number
+  offset: number
+  categories: BotCategory[]
+  signedImageUrls?: Map<string, string>
+}): OutgoingMessage {
+  const { category, items, totalCount, offset, categories, signedImageUrls } = params
+
+  if (totalCount === 0) {
     return {
       text: `📌 ${category.name}\n\nTodavía no tienes notas aquí. Escribe cualquier texto o envía una foto para guardarla.`,
       persistentMenu: buildPersistentMenu(categories),
     }
   }
 
-  const images: OutgoingImage[] = []
+  if (items.length === 0) {
+    return {
+      text: `✅ Ya viste todas las notas de 📌 ${category.name} (${totalCount}).`,
+      persistentMenu: buildPersistentMenu(categories),
+    }
+  }
 
-  const lines = items.map((item, idx) => {
+  const startIndex = offset + 1
+  const endIndex = offset + items.length
+  const nextOffset = offset + items.length
+  const remaining = Math.max(0, totalCount - nextOffset)
+
+  const messages: OutgoingMessageItem[] = items.map((item) => {
     const pinPrefix = item.isPinned ? '📍 ' : ''
-    const hasImage = Boolean(item.imagePath)
     const cleanContent = item.content.trim()
+    const signedUrl = item.imagePath ? signedImageUrls?.get(item.imagePath) : undefined
 
-    if (hasImage && item.imagePath && signedImageUrls) {
-      const signedUrl = signedImageUrls.get(item.imagePath)
-      if (signedUrl) {
-        const rawCaption = cleanContent
-          ? `${idx + 1}. ${pinPrefix}${cleanContent}`
-          : `${idx + 1}. ${pinPrefix}📌 ${category.name}`
-        images.push({
-          url: signedUrl,
-          caption: truncateCaption(rawCaption),
-        })
+    if (signedUrl) {
+      const caption = cleanContent
+        ? `${pinPrefix}${cleanContent}`
+        : pinPrefix
+          ? pinPrefix.trim()
+          : undefined
+      return {
+        imageUrl: signedUrl,
+        ...(caption ? { text: caption } : {}),
+        disableNotification: true,
       }
     }
 
-    if (hasImage && cleanContent) {
-      return `${idx + 1}. ${pinPrefix}🖼️ ${cleanContent}`
+    if (item.imagePath) {
+      return {
+        text: cleanContent
+          ? `${pinPrefix}🖼️ ${cleanContent}`
+          : `${pinPrefix}🖼️ [Imagen no disponible]`,
+        disableNotification: true,
+      }
     }
-    if (hasImage) {
-      return `${idx + 1}. ${pinPrefix}🖼️ [Imagen guardada]`
+
+    return {
+      text: `${pinPrefix}${cleanContent}`,
+      disableNotification: true,
     }
-    return `${idx + 1}. ${pinPrefix}${cleanContent}`
   })
 
+  if (remaining > 0 && messages.length > 0) {
+    messages[messages.length - 1].inlineActions = [
+      [
+        {
+          label: `⬇️ Ver más (${remaining} ${remaining === 1 ? 'restante' : 'restantes'})`,
+          data: `view:${category.id}:${nextOffset}`,
+        },
+      ],
+    ]
+  }
+
+  const header =
+    totalCount > items.length
+      ? `📌 ${category.name} (${startIndex}–${endIndex} de ${totalCount})`
+      : `📌 ${category.name} (${totalCount})`
+
   return {
-    text: `📌 ${category.name} (${items.length})\n\n${lines.join('\n')}`,
-    ...(images.length > 0 ? { images } : {}),
+    text: header,
+    messages,
     persistentMenu: buildPersistentMenu(categories),
   }
 }
 
-export async function buildCategoryViewMessage(
-  repo: BotRepository,
-  category: BotCategory,
-  items: BotItem[],
-  categories: BotCategory[],
-): Promise<OutgoingMessage> {
+export async function buildCategoryViewMessage(params: {
+  repo: BotRepository
+  connectionId: string
+  userId: string
+  category: BotCategory
+  categories: BotCategory[]
+  offset?: number
+  pageSize?: number
+}): Promise<OutgoingMessage> {
+  const safeOffset = Math.max(0, Math.floor(params.offset ?? 0))
+  const pageSize = Math.max(1, Math.floor(params.pageSize ?? VIEW_PAGE_SIZE))
+
+  const { items, totalCount } = await params.repo.listItemsPage(
+    params.userId,
+    params.category.id,
+    safeOffset,
+    pageSize,
+  )
+
+  const nextOffset = items.length > 0 ? safeOffset + items.length : totalCount
+  await params.repo.setViewCursor(params.connectionId, params.category.id, nextOffset)
+
   const imagePaths = items
     .map((item) => item.imagePath)
     .filter((path): path is string => Boolean(path))
 
-  const signedUrls =
-    imagePaths.length > 0 ? await repo.createSignedImageUrls(imagePaths) : undefined
+  const signedImageUrls =
+    imagePaths.length > 0 ? await params.repo.createSignedImageUrls(imagePaths) : undefined
 
-  return formatCategoryItemsMessage(category, items, categories, signedUrls)
+  return formatCategoryPageMessage({
+    category: params.category,
+    items,
+    totalCount,
+    offset: safeOffset,
+    categories: params.categories,
+    signedImageUrls,
+  })
 }
 
 export const UNLINKED_HELP_MESSAGE =

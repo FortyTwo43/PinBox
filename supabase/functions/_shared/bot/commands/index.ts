@@ -2,6 +2,7 @@ import { CategoriesCommand } from './categories.command.ts'
 import { CommandRegistry } from './command.registry.ts'
 import { HelpCommand } from './help.command.ts'
 import { LinkCommand } from './link.command.ts'
+import { MoreCommand } from './more.command.ts'
 import { NewCategoryCommand } from './new-category.command.ts'
 import { StartCommand } from './start.command.ts'
 import { UnlinkCommand } from './unlink.command.ts'
@@ -19,6 +20,7 @@ export function createDefaultCommandRegistry(): CommandRegistry {
     new CategoriesCommand(),
     new UseCommand(),
     new ViewCommand(),
+    new MoreCommand(),
     new NewCategoryCommand(),
     new UnlinkCommand(),
     new HelpCommand(),

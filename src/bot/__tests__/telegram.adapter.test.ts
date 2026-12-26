@@ -89,11 +89,12 @@ describe('TelegramAdapter', () => {
     })
   })
 
-  it('sends single image via sendPhoto and multiple images via sendMediaGroup', async () => {
-    const calls: Array<{ url: string; body: Record<string, unknown> }> = []
+  it('sends each note individually in order, pairing image+text in sendPhoto with inline button on last item', async () => {
+    const calls: Array<{ endpoint: string; body: Record<string, unknown> }> = []
     const mockFetch: typeof fetch = async (input, init) => {
+      const endpoint = String(input).split('/').pop() ?? ''
       calls.push({
-        url: String(input),
+        endpoint,
         body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>,
       })
       return new Response(JSON.stringify({ ok: true }), { status: 200 })
@@ -105,48 +106,57 @@ describe('TelegramAdapter', () => {
     })
 
     await customAdapter.sendMessage('12345', {
-      text: '📌 General (1)\n\n1. 🖼️ [Imagen guardada]',
-      images: [{ url: 'https://signed.example.com/a.jpg', caption: '1. 📌 General' }],
-    })
-
-    expect(calls).toHaveLength(2)
-    expect(calls[0].url).toContain('/sendMessage')
-    expect(calls[1].url).toContain('/sendPhoto')
-    expect(calls[1].body).toEqual({
-      chat_id: '12345',
-      photo: 'https://signed.example.com/a.jpg',
-      caption: '1. 📌 General',
-    })
-
-    calls.length = 0
-
-    await customAdapter.sendMessage('12345', {
-      text: '📌 General (2)',
-      images: [
-        { url: 'https://signed.example.com/a.jpg', caption: '1. Foto A' },
-        { url: 'https://signed.example.com/b.png', caption: '2. Foto B' },
+      text: '📌 General (1–3 de 6)',
+      messages: [
+        { text: 'Nota de texto', disableNotification: true },
+        { imageUrl: 'https://signed.example.com/only.jpg', disableNotification: true },
+        {
+          imageUrl: 'https://signed.example.com/with-text.png',
+          text: 'Recibo de luz',
+          disableNotification: true,
+          inlineActions: [[{ label: '⬇️ Ver más (3 restantes)', data: 'view:cat-1:3' }]],
+        },
       ],
     })
 
-    expect(calls).toHaveLength(2)
-    expect(calls[0].url).toContain('/sendMessage')
-    expect(calls[1].url).toContain('/sendMediaGroup')
+    expect(calls).toHaveLength(4)
+    expect(calls[0].endpoint).toBe('sendMessage')
+    expect(calls[0].body.text).toBe('📌 General (1–3 de 6)')
+
+    expect(calls[1].endpoint).toBe('sendMessage')
     expect(calls[1].body).toEqual({
       chat_id: '12345',
-      media: [
-        { type: 'photo', media: 'https://signed.example.com/a.jpg', caption: '1. Foto A' },
-        { type: 'photo', media: 'https://signed.example.com/b.png', caption: '2. Foto B' },
-      ],
+      text: 'Nota de texto',
+      disable_web_page_preview: true,
+      disable_notification: true,
+    })
+
+    expect(calls[2].endpoint).toBe('sendPhoto')
+    expect(calls[2].body).toEqual({
+      chat_id: '12345',
+      photo: 'https://signed.example.com/only.jpg',
+      disable_notification: true,
+    })
+
+    expect(calls[3].endpoint).toBe('sendPhoto')
+    expect(calls[3].body).toEqual({
+      chat_id: '12345',
+      photo: 'https://signed.example.com/with-text.png',
+      caption: 'Recibo de luz',
+      disable_notification: true,
+      reply_markup: {
+        inline_keyboard: [[{ text: '⬇️ Ver más (3 restantes)', callback_data: 'view:cat-1:3' }]],
+      },
     })
   })
 
-  it('falls back to sendPhoto and sendDocument when sendMediaGroup or sendPhoto fails', async () => {
-    const calledEndpoints: string[] = []
-    const mockFetch: typeof fetch = async (input) => {
-      const url = String(input)
-      const endpoint = url.split('/').pop() ?? ''
-      calledEndpoints.push(endpoint)
-      if (endpoint === 'sendMediaGroup' || endpoint === 'sendPhoto') {
+  it('falls back to sendDocument when sendPhoto fails and splits captions longer than 1024 chars', async () => {
+    const calls: Array<{ endpoint: string; body: Record<string, unknown> }> = []
+    const mockFetch: typeof fetch = async (input, init) => {
+      const endpoint = String(input).split('/').pop() ?? ''
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+      calls.push({ endpoint, body })
+      if (endpoint === 'sendPhoto' && body.photo === 'https://signed.example.com/a.gif') {
         return new Response('Bad Request', { status: 400 })
       }
       return new Response(JSON.stringify({ ok: true }), { status: 200 })
@@ -157,21 +167,31 @@ describe('TelegramAdapter', () => {
       fetchFn: mockFetch,
     })
 
+    const longText = 'A'.repeat(1100)
     await customAdapter.sendMessage('12345', {
       text: '📌 General (2)',
-      images: [
-        { url: 'https://signed.example.com/a.gif', caption: '1. Gif' },
-        { url: 'https://signed.example.com/b.webp', caption: '2. Webp' },
+      messages: [
+        { imageUrl: 'https://signed.example.com/a.gif', text: 'Animado', disableNotification: true },
+        {
+          imageUrl: 'https://signed.example.com/long.jpg',
+          text: longText,
+          disableNotification: true,
+          inlineActions: [[{ label: '⬇️ Ver más', data: 'view:cat-1:5' }]],
+        },
       ],
     })
 
-    expect(calledEndpoints).toEqual([
-      'sendMessage',
-      'sendMediaGroup',
-      'sendPhoto',
-      'sendDocument',
-      'sendPhoto',
-      'sendDocument',
+    expect(calls.map((c) => c.endpoint)).toEqual([
+      'sendMessage', // header
+      'sendPhoto', // fails for gif
+      'sendDocument', // fallback for gif
+      'sendPhoto', // first 1024 chars of long caption
+      'sendMessage', // overflow text + inline button
     ])
+    expect(String(calls[3].body.caption).length).toBe(1024)
+    expect(calls[3].body.reply_markup).toBeUndefined()
+    expect(calls[4].body.reply_markup).toEqual({
+      inline_keyboard: [[{ text: '⬇️ Ver más', callback_data: 'view:cat-1:5' }]],
+    })
   })
 })

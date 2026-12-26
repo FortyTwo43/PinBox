@@ -31,7 +31,13 @@ export class ViewCommand implements BotCommand {
       }
     }
 
-    const items = await ctx.repo.listItems(conn.userId, target.id, 20)
-    return buildCategoryViewMessage(ctx.repo, target, items, categories)
+    return buildCategoryViewMessage({
+      repo: ctx.repo,
+      connectionId: conn.id,
+      userId: conn.userId,
+      category: target,
+      categories,
+      offset: 0,
+    })
   }
 }

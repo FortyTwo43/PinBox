@@ -1,5 +1,10 @@
 import { parseActionData } from '../parsers.ts'
-import type { IncomingEvent, OutgoingImage, OutgoingMessage } from '../types.ts'
+import type {
+  ActionButton,
+  IncomingEvent,
+  OutgoingMessage,
+  OutgoingMessageItem,
+} from '../types.ts'
 import type { DownloadedMedia, MessagingAdapter } from './messaging-adapter.ts'
 
 interface TelegramPhotoSize {
@@ -50,6 +55,19 @@ export interface TelegramAdapterConfig {
 }
 
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+const TELEGRAM_MAX_CAPTION_LENGTH = 1024
+
+function buildInlineKeyboardMarkup(inlineActions?: ActionButton[][]) {
+  if (!inlineActions || inlineActions.length === 0) return undefined
+  return {
+    inline_keyboard: inlineActions.map((row) =>
+      row.map((btn) => ({
+        text: btn.label,
+        callback_data: btn.data,
+      })),
+    ),
+  }
+}
 
 function inferMimeFromPath(filePath: string): string {
   const lower = filePath.toLowerCase()
@@ -204,69 +222,124 @@ export class TelegramAdapter implements MessagingAdapter {
       throw new Error(`Telegram sendMessage failed (${res.status}): ${errorText}`)
     }
 
-    if (message.images && message.images.length > 0) {
-      await this.sendImages(chatId, message.images)
+    if (message.messages && message.messages.length > 0) {
+      for (const item of message.messages) {
+        await this.sendIndividualItem(chatId, item)
+      }
     }
   }
 
-  private async sendImages(chatId: string, images: OutgoingImage[]): Promise<void> {
-    const MAX_GROUP_SIZE = 10
+  private async sendIndividualItem(chatId: string, item: OutgoingMessageItem): Promise<void> {
+    const replyMarkup = buildInlineKeyboardMarkup(item.inlineActions)
 
-    for (let i = 0; i < images.length; i += MAX_GROUP_SIZE) {
-      const chunk = images.slice(i, i + MAX_GROUP_SIZE)
+    if (item.imageUrl) {
+      const fullText = item.text?.trim() ?? ''
+      const exceedsCaption = fullText.length > TELEGRAM_MAX_CAPTION_LENGTH
+      const caption = exceedsCaption
+        ? `${fullText.slice(0, TELEGRAM_MAX_CAPTION_LENGTH - 1)}…`
+        : fullText || undefined
 
-      if (chunk.length === 1) {
-        await this.sendSinglePhoto(chatId, chunk[0])
-        continue
-      }
-
-      const groupUrl = `https://api.telegram.org/bot${this.botToken}/sendMediaGroup`
-      const groupRes = await this.fetchFn(groupUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          media: chunk.map((img) => ({
-            type: 'photo',
-            media: img.url,
-            ...(img.caption ? { caption: img.caption } : {}),
-          })),
-        }),
+      await this.sendSinglePhoto(chatId, {
+        imageUrl: item.imageUrl,
+        caption,
+        disableNotification: item.disableNotification,
+        // If there is overflow text, attach inline buttons to the follow-up text message instead
+        replyMarkup: exceedsCaption ? undefined : replyMarkup,
       })
 
-      if (!groupRes.ok) {
-        // Fallback: send each image individually so one unsupported/broken file does not block the rest
-        for (const img of chunk) {
-          await this.sendSinglePhoto(chatId, img)
-        }
+      if (exceedsCaption) {
+        const overflowText = `…${fullText.slice(TELEGRAM_MAX_CAPTION_LENGTH - 1)}`
+        await this.sendTextMessage(chatId, {
+          text: overflowText,
+          disableNotification: item.disableNotification,
+          replyMarkup,
+        })
       }
+      return
+    }
+
+    if (item.text) {
+      await this.sendTextMessage(chatId, {
+        text: item.text,
+        disableNotification: item.disableNotification,
+        replyMarkup,
+      })
     }
   }
 
-  private async sendSinglePhoto(chatId: string, image: OutgoingImage): Promise<void> {
+  private async sendTextMessage(
+    chatId: string,
+    params: {
+      text: string
+      disableNotification?: boolean
+      replyMarkup?: ReturnType<typeof buildInlineKeyboardMarkup>
+    },
+  ): Promise<void> {
+    const url = `https://api.telegram.org/bot${this.botToken}/sendMessage`
+    const payload: Record<string, unknown> = {
+      chat_id: chatId,
+      text: params.text,
+      disable_web_page_preview: true,
+    }
+    if (params.disableNotification) {
+      payload.disable_notification = true
+    }
+    if (params.replyMarkup) {
+      payload.reply_markup = params.replyMarkup
+    }
+
+    const res = await this.fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+
+    if (!res.ok) {
+      const errorText = await res.text().catch(() => '')
+      console.error(`[TelegramAdapter] failed to send text item (${res.status}): ${errorText}`)
+    }
+  }
+
+  private async sendSinglePhoto(
+    chatId: string,
+    params: {
+      imageUrl: string
+      caption?: string
+      disableNotification?: boolean
+      replyMarkup?: ReturnType<typeof buildInlineKeyboardMarkup>
+    },
+  ): Promise<void> {
     const photoUrl = `https://api.telegram.org/bot${this.botToken}/sendPhoto`
+    const photoPayload: Record<string, unknown> = {
+      chat_id: chatId,
+      photo: params.imageUrl,
+    }
+    if (params.caption) photoPayload.caption = params.caption
+    if (params.disableNotification) photoPayload.disable_notification = true
+    if (params.replyMarkup) photoPayload.reply_markup = params.replyMarkup
+
     const photoRes = await this.fetchFn(photoUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        photo: image.url,
-        ...(image.caption ? { caption: image.caption } : {}),
-      }),
+      body: JSON.stringify(photoPayload),
     })
 
     if (photoRes.ok) return
 
     // Fallback for formats Telegram sendPhoto may reject (e.g. animated GIF or unusual WebP)
     const docUrl = `https://api.telegram.org/bot${this.botToken}/sendDocument`
+    const docPayload: Record<string, unknown> = {
+      chat_id: chatId,
+      document: params.imageUrl,
+    }
+    if (params.caption) docPayload.caption = params.caption
+    if (params.disableNotification) docPayload.disable_notification = true
+    if (params.replyMarkup) docPayload.reply_markup = params.replyMarkup
+
     const docRes = await this.fetchFn(docUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        document: image.url,
-        ...(image.caption ? { caption: image.caption } : {}),
-      }),
+      body: JSON.stringify(docPayload),
     })
 
     if (!docRes.ok) {

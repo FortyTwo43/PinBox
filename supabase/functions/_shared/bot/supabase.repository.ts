@@ -2,6 +2,7 @@ import type {
   BotCategory,
   BotConnection,
   BotItem,
+  BotItemsPage,
   BotPendingCapture,
   BotRepository,
   ConsumeLinkCodeResult,
@@ -34,7 +35,9 @@ export class SupabaseBotRepository implements BotRepository {
   ): Promise<BotConnection | null> {
     const { data, error } = await this.supabase
       .from('messaging_connections')
-      .select('id, user_id, provider, external_chat_id, external_username, active_category_id')
+      .select(
+        'id, user_id, provider, external_chat_id, external_username, active_category_id, last_viewed_category_id, last_viewed_offset',
+      )
       .eq('provider', provider)
       .eq('external_chat_id', externalChatId)
       .maybeSingle()
@@ -48,6 +51,8 @@ export class SupabaseBotRepository implements BotRepository {
       externalChatId: data.external_chat_id,
       externalUsername: data.external_username,
       activeCategoryId: data.active_category_id,
+      lastViewedCategoryId: data.last_viewed_category_id ?? null,
+      lastViewedOffset: typeof data.last_viewed_offset === 'number' ? data.last_viewed_offset : 0,
     }
   }
 
@@ -105,7 +110,9 @@ export class SupabaseBotRepository implements BotRepository {
         },
         { onConflict: 'user_id,provider' },
       )
-      .select('id, user_id, provider, external_chat_id, external_username, active_category_id')
+      .select(
+        'id, user_id, provider, external_chat_id, external_username, active_category_id, last_viewed_category_id, last_viewed_offset',
+      )
       .single()
 
     if (upsertErr || !connRow) {
@@ -121,6 +128,9 @@ export class SupabaseBotRepository implements BotRepository {
         externalChatId: connRow.external_chat_id,
         externalUsername: connRow.external_username,
         activeCategoryId: connRow.active_category_id,
+        lastViewedCategoryId: connRow.last_viewed_category_id ?? null,
+        lastViewedOffset:
+          typeof connRow.last_viewed_offset === 'number' ? connRow.last_viewed_offset : 0,
       },
     }
   }
@@ -134,6 +144,21 @@ export class SupabaseBotRepository implements BotRepository {
       .from('messaging_connections')
       .update({
         active_category_id: categoryId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', connectionId)
+  }
+
+  async setViewCursor(
+    connectionId: string,
+    categoryId: string | null,
+    offset: number,
+  ): Promise<void> {
+    await this.supabase
+      .from('messaging_connections')
+      .update({
+        last_viewed_category_id: categoryId,
+        last_viewed_offset: Math.max(0, Math.floor(offset)),
         updated_at: new Date().toISOString(),
       })
       .eq('id', connectionId)
@@ -182,18 +207,35 @@ export class SupabaseBotRepository implements BotRepository {
   }
 
   async listItems(userId: string, categoryId: string, limit = 20): Promise<BotItem[]> {
-    const { data, error } = await this.supabase
+    const page = await this.listItemsPage(userId, categoryId, 0, limit)
+    return page.items
+  }
+
+  async listItemsPage(
+    userId: string,
+    categoryId: string,
+    offset = 0,
+    limit = 5,
+  ): Promise<BotItemsPage> {
+    const safeOffset = Math.max(0, Math.floor(offset))
+    const safeLimit = Math.max(1, Math.floor(limit))
+
+    const { data, count, error } = await this.supabase
       .from('items')
-      .select('id, user_id, category_id, content, image_path, is_pinned, created_at')
+      .select('id, user_id, category_id, content, image_path, is_pinned, created_at', {
+        count: 'exact',
+      })
       .eq('user_id', userId)
       .eq('category_id', categoryId)
       .order('is_pinned', { ascending: false })
       .order('created_at', { ascending: false })
-      .limit(limit)
+      .range(safeOffset, safeOffset + safeLimit - 1)
 
-    if (error || !data) return []
+    if (error || !data) {
+      return { items: [], totalCount: typeof count === 'number' ? count : 0 }
+    }
 
-    return data.map((row: Record<string, unknown>) => ({
+    const items: BotItem[] = data.map((row: Record<string, unknown>) => ({
       id: String(row.id),
       userId: String(row.user_id),
       categoryId: String(row.category_id),
@@ -202,6 +244,11 @@ export class SupabaseBotRepository implements BotRepository {
       isPinned: Boolean(row.is_pinned),
       createdAt: String(row.created_at),
     }))
+
+    return {
+      items,
+      totalCount: typeof count === 'number' ? count : safeOffset + items.length,
+    }
   }
 
   async createItem(params: {

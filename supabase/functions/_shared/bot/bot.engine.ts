@@ -97,13 +97,23 @@ const callbackActionStage: PipelineStage = {
 
     if (type === 'view') {
       const catId = args[0]
+      const rawOffset = args[1]
+      const parsedOffset = rawOffset ? Number.parseInt(rawOffset, 10) : 0
+      const offset = Number.isFinite(parsedOffset) && parsedOffset > 0 ? parsedOffset : 0
+
       const target = categories.find((c) => c.id === catId)
       if (!target) {
         return { text: 'Esa categoría ya no existe.', actionToast: 'Categoría no encontrada' }
       }
-      const items = await ctx.repo.listItems(conn.userId, target.id, 20)
       return {
-        ...(await buildCategoryViewMessage(ctx.repo, target, items, categories)),
+        ...(await buildCategoryViewMessage({
+          repo: ctx.repo,
+          connectionId: conn.id,
+          userId: conn.userId,
+          category: target,
+          categories,
+          offset,
+        })),
         actionToast: target.name,
       }
     }

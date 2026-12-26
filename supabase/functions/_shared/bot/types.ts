@@ -31,14 +31,17 @@ export interface ActionButton {
   data: string
 }
 
-export interface OutgoingImage {
-  url: string
-  caption?: string
+export interface OutgoingMessageItem {
+  text?: string
+  imageUrl?: string
+  disableNotification?: boolean
+  inlineActions?: ActionButton[][]
 }
 
 export interface OutgoingMessage {
   text: string
-  images?: OutgoingImage[]
+  /** Optional individual follow-up messages sent sequentially (e.g. one message per note in /ver) */
+  messages?: OutgoingMessageItem[]
   inlineActions?: ActionButton[][]
   /** Optional persistent quick-select menu (Telegram ReplyKeyboard; WhatsApp ignores or falls back to inline list) */
   persistentMenu?: string[][]
@@ -53,6 +56,8 @@ export interface BotConnection {
   externalChatId: string
   externalUsername: string | null
   activeCategoryId: string | null
+  lastViewedCategoryId?: string | null
+  lastViewedOffset?: number
 }
 
 export interface BotCategory {
@@ -71,6 +76,11 @@ export interface BotItem {
   imagePath: string | null
   isPinned: boolean
   createdAt: string
+}
+
+export interface BotItemsPage {
+  items: BotItem[]
+  totalCount: number
 }
 
 export interface BotPendingCapture {
@@ -103,11 +113,20 @@ export interface BotRepository {
 
   setActiveCategory(connectionId: string, categoryId: string | null): Promise<void>
 
+  setViewCursor(connectionId: string, categoryId: string | null, offset: number): Promise<void>
+
   listCategories(userId: string): Promise<BotCategory[]>
 
   createCategory(userId: string, name: string, color?: string): Promise<BotCategory>
 
   listItems(userId: string, categoryId: string, limit?: number): Promise<BotItem[]>
+
+  listItemsPage(
+    userId: string,
+    categoryId: string,
+    offset?: number,
+    limit?: number,
+  ): Promise<BotItemsPage>
 
   createItem(params: {
     userId: string

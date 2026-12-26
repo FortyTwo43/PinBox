@@ -78,6 +78,14 @@ class InMemoryBotRepository implements BotRepository {
     if (conn) conn.activeCategoryId = categoryId
   }
 
+  async setViewCursor(connectionId: string, categoryId: string | null, offset: number) {
+    const conn = this.connections.find((c) => c.id === connectionId)
+    if (conn) {
+      conn.lastViewedCategoryId = categoryId
+      conn.lastViewedOffset = offset
+    }
+  }
+
   async listCategories(userId: string) {
     return this.categories.filter((c) => c.userId === userId)
   }
@@ -96,6 +104,14 @@ class InMemoryBotRepository implements BotRepository {
 
   async listItems(userId: string, categoryId: string) {
     return this.items.filter((i) => i.userId === userId && i.categoryId === categoryId)
+  }
+
+  async listItemsPage(userId: string, categoryId: string, offset = 0, limit = 5) {
+    const all = this.items.filter((i) => i.userId === userId && i.categoryId === categoryId)
+    return {
+      items: all.slice(offset, offset + limit),
+      totalCount: all.length,
+    }
   }
 
   async createItem(params: {
@@ -290,9 +306,10 @@ describe('BotEngine end-to-end flows', () => {
     expect(repo.items).toHaveLength(1)
     expect(repo.items[0].content).toBe('Nota sin categoría')
 
-    // Tapping persistent "📋 Ver notas" lists saved items
+    // Tapping persistent "📋 Ver notas" lists saved items individually
     const viewReply = await engine.handleEvent(makeTextEvent('📋 Ver notas'), mockAdapter)
-    expect(viewReply?.text).toContain('Nota sin categoría')
+    expect(viewReply?.text).toContain('General')
+    expect(viewReply?.messages?.[0]?.text).toBe('Nota sin categoría')
 
     // Creating a new category via /nueva activates it
     const newCatReply = await engine.handleEvent(makeTextEvent('/nueva Trabajo'), mockAdapter)
@@ -300,7 +317,7 @@ describe('BotEngine end-to-end flows', () => {
     expect(repo.categories).toHaveLength(2)
   })
 
-  it('includes signed image URLs with captions when running /ver or view callback', async () => {
+  it('paginates /ver in batches of 5 individual messages, pairs image+text, and advances with /mas and inline callback', async () => {
     const repo = new InMemoryBotRepository()
     const catGeneral = await repo.createCategory('user-1', 'General')
     repo.connections.push({
@@ -312,57 +329,89 @@ describe('BotEngine end-to-end flows', () => {
       activeCategoryId: catGeneral.id,
     })
 
-    await repo.createItem({
-      userId: 'user-1',
-      categoryId: catGeneral.id,
-      content: 'Solo texto',
-    })
+    // Seed 7 items (text-only, image-only, image+text, and 4 more text items)
+    await repo.createItem({ userId: 'user-1', categoryId: catGeneral.id, content: 'Nota 1' })
     await repo.createItem({
       userId: 'user-1',
       categoryId: catGeneral.id,
       content: '',
-      imagePath: 'user-1/foto-1.jpg',
+      imagePath: 'user-1/foto-2.jpg',
     })
     await repo.createItem({
       userId: 'user-1',
       categoryId: catGeneral.id,
       content: 'Recibo de luz',
-      imagePath: 'user-1/foto-2.png',
+      imagePath: 'user-1/foto-3.png',
+    })
+    await repo.createItem({ userId: 'user-1', categoryId: catGeneral.id, content: 'Nota 4' })
+    await repo.createItem({ userId: 'user-1', categoryId: catGeneral.id, content: 'Nota 5' })
+    await repo.createItem({ userId: 'user-1', categoryId: catGeneral.id, content: 'Nota 6' })
+    await repo.createItem({
+      userId: 'user-1',
+      categoryId: catGeneral.id,
+      content: 'Nota 7 con foto',
+      imagePath: 'user-1/foto-7.jpg',
     })
 
     const engine = new BotEngine(repo)
-    const reply = await engine.handleEvent(makeTextEvent('/ver'), mockAdapter)
 
-    expect(reply?.text).toContain('1. Solo texto')
-    expect(reply?.text).toContain('2. 🖼️ [Imagen guardada]')
-    expect(reply?.text).toContain('3. 🖼️ Recibo de luz')
-    expect(reply?.images).toEqual([
-      {
-        url: 'https://signed.example.com/user-1/foto-1.jpg',
-        caption: '2. 📌 General',
-      },
-      {
-        url: 'https://signed.example.com/user-1/foto-2.png',
-        caption: '3. Recibo de luz',
-      },
+    // 1. /ver returns header + first 5 items as individual messages + "Ver más" button on item #5
+    const page1 = await engine.handleEvent(makeTextEvent('/ver'), mockAdapter)
+    expect(page1?.text).toBe('📌 General (1–5 de 7)')
+    expect(page1?.messages).toHaveLength(5)
+    expect(page1?.messages?.[0]).toEqual({ text: 'Nota 1', disableNotification: true })
+    expect(page1?.messages?.[1]).toEqual({
+      imageUrl: 'https://signed.example.com/user-1/foto-2.jpg',
+      disableNotification: true,
+    })
+    expect(page1?.messages?.[2]).toEqual({
+      imageUrl: 'https://signed.example.com/user-1/foto-3.png',
+      text: 'Recibo de luz',
+      disableNotification: true,
+    })
+    expect(page1?.messages?.[4]?.inlineActions).toEqual([
+      [{ label: '⬇️ Ver más (2 restantes)', data: `view:${catGeneral.id}:5` }],
     ])
 
-    // Inline "view:<categoryId>" callback also includes images
-    const cbReply = await engine.handleEvent(
+    // 2. /mas automatically advances to items 6–7 (no "Ver más" button left)
+    const page2 = await engine.handleEvent(makeTextEvent('/mas'), mockAdapter)
+    expect(page2?.text).toBe('📌 General (6–7 de 7)')
+    expect(page2?.messages).toHaveLength(2)
+    expect(page2?.messages?.[0]).toEqual({ text: 'Nota 6', disableNotification: true })
+    expect(page2?.messages?.[1]).toEqual({
+      imageUrl: 'https://signed.example.com/user-1/foto-7.jpg',
+      text: 'Nota 7 con foto',
+      disableNotification: true,
+    })
+    expect(page2?.messages?.[1]?.inlineActions).toBeUndefined()
+
+    // 3. Another /mas informs there are no more notes
+    const page3 = await engine.handleEvent(makeTextEvent('/mas'), mockAdapter)
+    expect(page3?.text).toContain('Ya viste todas las notas')
+    expect(page3?.messages).toBeUndefined()
+
+    // 4. Inline "view:<categoryId>:5" callback also loads page 2 directly
+    const cbPage2 = await engine.handleEvent(
       {
         provider: 'telegram',
         externalChatId: 'chat-1',
         externalUserId: 'tg-1',
         kind: 'action',
         action: {
-          raw: `view:${catGeneral.id}`,
+          raw: `view:${catGeneral.id}:5`,
           type: 'view',
-          args: [catGeneral.id],
-          callbackId: 'cb-view',
+          args: [catGeneral.id, '5'],
+          callbackId: 'cb-view-2',
         },
       },
       mockAdapter,
     )
-    expect(cbReply?.images).toHaveLength(2)
+    expect(cbPage2?.text).toBe('📌 General (6–7 de 7)')
+    expect(cbPage2?.messages).toHaveLength(2)
+
+    // 5. /mas 1 jumps directly to page 1
+    const jumpPage1 = await engine.handleEvent(makeTextEvent('/mas 1'), mockAdapter)
+    expect(jumpPage1?.text).toBe('📌 General (1–5 de 7)')
+    expect(jumpPage1?.messages).toHaveLength(5)
   })
 })
